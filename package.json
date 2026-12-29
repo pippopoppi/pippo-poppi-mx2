@@ -1,0 +1,9 @@
+{
+  "name": "pippo-poppi-mx2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/rideTests.js"
+  },
+  "version": "2.0.0"
+}

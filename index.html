@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Pippo Poppi MX 2: 3D motocross in your browser</title>
+<meta name="description" content="3D motocross with two thumbs: steer with one, gas and jump with the other. Big jumps, berms and best laps. Free, no install.">
+<meta name="theme-color" content="#0f1f3d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pippo MX 2">
+<meta property="og:title" content="Pippo Poppi MX 2">
+<meta property="og:description" content="3D motocross with two thumbs. Big jumps, berms and best laps.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pippopoppi.github.io/pippo-poppi-mx2/">
+<meta property="og:image" content="https://pippopoppi.github.io/pippo-poppi-mx2/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://pippopoppi.github.io/pippo-poppi-mx2/og.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-screen="menu">
+<canvas id="view" aria-label="Game view"></canvas>
+
+<div id="hud" hidden>
+  <div id="timing"><span id="lap"></span><span id="best"></span><span id="delta" hidden></span></div>
+  <div id="cluster">
+    <div id="spd"><b id="speed">0</b><small>km/h</small></div>
+    <div id="gearbox"><b id="gear">1</b></div>
+    <div id="rpm"><i id="rpmBar"></i></div>
+  </div>
+  <div id="hint" hidden><span>Slide your thumb to steer</span><span>Hold GAS. Hold JUMP up the ramp, let go at the top</span></div>
+  <div id="msg" hidden><strong></strong><span></span></div>
+</div>
+
+<div id="controls" hidden>
+  <div id="zoneSteer" class="zone"></div>
+  <div id="stick"><b>&#9664;</b><b>&#9654;</b><i></i></div>
+  <div id="zonePedals" class="zone">
+    <div id="pedJump" class="pedal">JUMP</div><div id="pedBrake" class="pedal">BRAKE</div><div id="pedGas" class="pedal">GAS</div>
+  </div>
+  <div id="top">
+    <button id="btnReset" type="button">Reset</button><button id="btnCam" type="button">Camera</button><button id="btnPause" type="button">Pause</button>
+  </div>
+</div>
+
+<main id="menu" class="screen">
+  <div class="side">
+    <h1><span>PIPPO POPPI</span>MX 2</h1>
+    <p>Steer with one thumb. Gas, brake and jump with the other.</p>
+    <button id="btnRide" class="go" type="button">Ride the circuit</button>
+    <button id="btnTraining" type="button">Training area</button>
+    <button id="btnSettings" type="button">Settings</button>
+    <p class="note"><span id="assistTag"></span> help<span id="visits" hidden></span></p>
+  </div>
+</main>
+
+<section id="pause" class="screen" hidden>
+  <div class="panel">
+    <h2>Paused</h2>
+    <button id="btnResume" class="go" type="button">Resume</button>
+    <button id="btnRestart" type="button">Back to the start line</button>
+    <button id="btnSettings2" type="button">Settings</button>
+    <button id="btnMute" type="button">Sound on</button>
+    <button id="btnMenu" type="button">Main menu</button>
+    <details class="scroll"><summary>Controls</summary>
+      <p><b>Touch.</b> Left thumb: slide sideways to steer. Right thumb: gas, brake and jump; slide between them without lifting.</p>
+      <p><b>Jump.</b> Hold JUMP while you ride up the ramp and let go at the top. In the air, the bike lines up with the landing.</p>
+      <p><b>Body.</b> The rider moves automatically: forward and up on the gas, back on the brakes. To lean by hand, turn it on in Settings, Controls.</p>
+      <p><b>Keyboard.</b> W gas, S brake, A/D steer, up/down lean, Space jump, V camera, R reset, P pause, M mute.</p>
+    </details>
+  </div>
+</section>
+
+<section id="settings" class="screen" hidden>
+  <div class="panel wide">
+    <header><h2>Settings</h2><button id="btnReset2" type="button">Restore defaults</button><button id="btnBack" class="go" type="button">Done</button></header>
+    <nav id="tabs" role="tablist"></nav>
+    <div id="fields" class="scroll"></div>
+  </div>
+</section>
+
+<div id="rotate"><p>Turn your phone sideways to ride</p></div>
+<div id="loading"><p>Building the track…</p></div>
+<noscript><p>Pippo Poppi MX 2 needs JavaScript.</p></noscript>
+
+<script type="module" src="js/main.js"></script>
+<script>
+(function(){var n=document.getElementById('visits');if(!window.fetch||!/github\.io$/.test(location.hostname))return;fetch('https://pippopoppi.goatcounter.com/counter/'+location.pathname+'.json').then(function(r){return r.ok?r.json():null;}).then(function(d){var c=d&&String(d.count||'');if(!c||c==='0')return;n.textContent=' · played '+c+(c==='1'?' time':' times');n.hidden=false;}).catch(function(){});})();
+</script>
+<!-- Visitor count (GoatCounter: no cookies, no personal data). Optional: the game never waits for it. -->
+<script data-goatcounter="https://pippopoppi.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
