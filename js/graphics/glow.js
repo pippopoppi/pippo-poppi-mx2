@@ -34,8 +34,8 @@ export class Glow {
   draw(m, from, to, reach) { m.uniforms.t.value = from.texture; m.uniforms.d?.value.set(reach / from.width, reach / from.height); this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.page, this.cam); }
   render(scene, camera) {
     const r = this.r; if (!this.on) return r.render(scene, camera); this.fit(); const { main, steps } = this, shadow = r.shadowMap.autoUpdate;
-    r.info.autoReset = false; r.info.reset(); r.setRenderTarget(main); r.render(scene, camera); const auto = r.autoClear; r.autoClear = false; r.shadowMap.autoUpdate = false;
+    r.setRenderTarget(main); r.render(scene, camera); const auto = r.autoClear; r.autoClear = false; r.shadowMap.autoUpdate = false;
     this.draw(this.pick, main, steps[0], 1); for (let i = 1; i < steps.length; i++) this.draw(this.down, steps[i - 1], steps[i], 1); for (let i = steps.length - 1; i > 0; i--) this.draw(this.up, steps[i], steps[i - 1], 0.75);
-    this.show.uniforms.g.value = steps[0].texture; this.draw(this.show, main, null, 0); r.autoClear = auto; r.shadowMap.autoUpdate = shadow; r.info.autoReset = true;
+    this.show.uniforms.g.value = steps[0].texture; this.draw(this.show, main, null, 0); r.autoClear = auto; r.shadowMap.autoUpdate = shadow;
   }
 }

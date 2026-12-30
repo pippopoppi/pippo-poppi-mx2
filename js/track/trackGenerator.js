@@ -1,4 +1,6 @@
 import { Terrain } from './terrain.js';
+import { traffic, wearAt } from './wear.js';
+import { WEAR } from '../config.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -167,6 +169,16 @@ export function buildCircuit(def) {
     T.h[k] = h + (bg - h) * smooth(0.6, 6.5, e);
     T.surf[k] = e > 0.7 ? 2 : surf[i0] ? surf[i0] : def.ground ? def.ground : e > -1.1 ? 1 : 0;
   }
+  // --- ruts, bumps and holes on top (wear.js) ----------------------------------------------------
+  const start = nearestIndex(L, ...def.start), use = traffic(L, busy, start), worn = def.worn ?? 1;
+  if (worn) T.wear(WEAR.cell, 2.5, (x, z, k) => {
+    if (T.s[k] < 0) return 0; let s = T.s[k], d = 0, i = 0, w = 0;
+    for (let q = 0; q < 3; q++) {      // the exact place along and across the line; the nodes only know it roughly
+      const f = s / L.ds, a = Math.floor(f), t = f - a, i0 = (a + N) % N, i1 = (i0 + 1) % N, tx = L.tx[i0] + (L.tx[i1] - L.tx[i0]) * t, tz = L.tz[i0] + (L.tz[i1] - L.tz[i0]) * t, dx = x - L.x[i0] - (L.x[i1] - L.x[i0]) * t, dz = z - L.z[i0] - (L.z[i1] - L.z[i0]) * t;
+      d = dz * tx - dx * tz; i = i0; w = (L.w[i0] + (L.w[i1] - L.w[i0]) * t) / 2; if (q < 2) { s += (dx * tx + dz * tz) / Math.max(0.35, 1 - L.k[i0] * d); s = (s + len) % len; }
+    }
+    return wearAt(use, i, s, d, w, Math.abs(d) - w, x, z, (surf[i] || def.ground) === 3, worn, noise, hash);
+  });
   // --- safe respawn points: straight, flat, with run-up before the next obstacle -----------------
   const safe = [];
   for (let i = 0; i < N; i += 4) {
@@ -176,7 +188,7 @@ export function buildCircuit(def) {
   }
   return {
     kind: 'circuit', id: def.id, name: def.name, terrain: T, line: L, features, safe, def, featureAt,
-    start: nearestIndex(L, ...def.start), pit: (x, z) => ravine(x, z) > 2.5,   // down in a ravine: no way out
+    start, use, pit: (x, z) => ravine(x, z) > 2.5,   // down in a ravine: no way out
     finish: nearestIndex(L, ...def.finish) * L.ds,
     /** Heading angle (yaw) of the centreline at sample i. */
     heading: (i) => Math.atan2(-L.tz[i], L.tx[i]),
@@ -201,5 +213,13 @@ export function buildTraining(def) {
     T.h[k] = h + smooth(0, 30, far) * (2.5 + 2 * noise(x / 25, z / 25)) + (e > 1 ? 0.03 * noise(x / 1.4, z / 1.4) : 0.004 * noise(x, z));
     T.surf[k] = surf; T.edge[k] = e;
   }
+  // worn like the circuits: ruts in both turns, holes and lumps everywhere; the ramps stay smooth
+  const Z = { bend: [0], brake: [0], gas: [0], free: [1], calm: [1] };
+  T.wear(WEAR.cell, 2.5, (x, z, k) => {
+    let bend = 0, s = 0, d = 999, half = 5; for (const t of def.turns) { const u = (x - t.c[0]) * t.side, q = Math.hypot(x - t.c[0], z - t.c[1]); if (u > 0 && q > t.r0 - 1 && q < t.r1 + 1) { half = (t.r1 - t.r0) / 2; d = q - t.r0 - half; s = Math.atan2(z - t.c[1], (x - t.c[0]) * t.side) * q + 100; bend = smooth(0, 6, u); } }
+    let free = 1; for (const r of def.ramps) if (x > r.x - 3 && x < r.x + PROFILE.table.len(r) + 2 && Math.abs(z - r.z) < r.w / 2 + 1) free = 0; if (Math.abs(z - def.bumps.z) < def.bumps.w / 2 && (x - def.bumps.x) * def.bumps.dir > -2 && (x - def.bumps.x) * def.bumps.dir < def.bumps.len * def.bumps.n + 2) free = 0.2;
+    Z.bend[0] = bend; Z.free[0] = free; Z.calm[0] = smooth(3, 12, Math.hypot(x - def.start[0], z - def.start[1])) * (bend || d === 999 ? 1 : 0.4);
+    return wearAt(Z, 0, s, d, half, T.edge[k], x, z, T.surf[k] === 3, def.worn ?? 1, noise, hash);
+  });
   return { kind: 'training', id: 'training', name: def.name, terrain: T, def, features: [], start: def.start };
 }

@@ -11,6 +11,7 @@
 //   whoops { h, len, n }
 //   bumps  { h, len, n }                  mild braking bumps
 // Natural tracks also have:
+//   worn    how deep ruts, bumps and holes are (js/track/wear.js), none = 1, 0 = freshly graded
 //   mud     0..1, how much of the level ground is always muddy (js/graphics/wetness.js); none = dry until it rains
 //   theme   extra files to load (js/graphics/assets.js), sky and light (js/graphics/moods.js) and scenery: mountain, beach, forest, canyon or stadium
 //   arena   [x0, z0, x1, z1]: a stadium stands around this rectangle
@@ -21,7 +22,7 @@
 // `ground` is the surface of the whole track (default 0), `look` its colours (soft: 1 = smooth like sand), `blurb` the line shown in the menu.
 export const CIRCUIT = {
   mud: 0.9,
-  id: 'circuit', name: 'Pippo Poppi Circuit', blurb: 'The original. A bit of everything', version: 2,
+  id: 'circuit', name: 'Pippo Poppi Circuit', blurb: 'The original. A bit of everything', version: 4,
   bounds: [-84, -40, 208, 185], cell: 0.4,
   points: [
     [-18, 0, 0, 12], [20, 0, 0, 12], [60, 0, 0, 12], [100, 0, 0, 12], [130, 0, 0.3, 12],
@@ -64,30 +65,34 @@ export const CIRCUIT = {
   ],
 };
 
-// Deep sand between pines, after the sand tracks of Flanders: round bends, rolling humps, few jumps.
+// Deep sand between pines, after the sand tracks of Flanders: tight bends that snake through the trees, and long straights with big jumps.
 export const SANDS = {
   mud: 0.5,
-  id: 'sands', name: 'Pine Sands', blurb: 'Deep sand in a pine forest at sunset', version: 2, theme: 'forest',
+  id: 'sands', name: 'Pine Sands', blurb: 'Deep sand in a pine forest at sunset', version: 4, theme: 'forest',
   bounds: [-88, -44, 204, 200], cell: 0.4, ground: 3,
   points: [
-    [-22, 1, 0, 12], [0, 0, 0, 13], [40, 0, 0, 13], [80, 0, 0.2, 13], [112, 3, 0.5, 12], [136, 14, 0.8, 12], [147, 34, 1.2, 12],
-    [138, 54, 1.7, 11], [114, 63, 2.1, 11], [86, 59, 2.2, 10], [60, 53, 2.0, 10], [38, 58, 2.0, 10],
-    [28, 76, 2.4, 10], [38, 95, 2.9, 10], [62, 101, 3.2, 11], [90, 100, 3.4, 11], [118, 101, 3.8, 11], [143, 107, 4.4, 11],
-    [159, 125, 4.8, 12], [153, 149, 4.6, 12], [130, 160, 4.0, 12], [100, 160, 3.4, 12], [70, 160, 2.8, 12], [40, 160, 2.4, 12], [10, 160, 2.2, 12],
-    [-14, 155, 2.0, 11], [-30, 138, 1.8, 11], [-29, 116, 1.6, 10], [-16, 97, 1.5, 10], [-13, 76, 1.2, 10],
-    [-28, 58, 0.9, 11], [-44, 42, 0.6, 11], [-47, 20, 0.2, 12], [-38, 6, 0, 12],
+    [-30, 0, 0, 12], [0, 0, 0, 13], [40, 0, 0, 13], [80, 0, 0.2, 13], [110, 0, 0.5, 12], [126, 4, 0.8, 11], [133, 18, 1.0, 11], [136, 34, 1.3, 11],
+    [148, 44, 1.6, 11], [164, 48, 1.8, 11], [174, 58, 2.0, 10], [172, 71, 2.1, 10], [158, 78, 2.2, 10], [130, 78, 2.4, 11], [100, 77, 2.4, 11],      // out into the woods and round
+    [84, 70, 2.3, 10], [73, 58, 2.1, 10], [58, 52, 2.0, 10], [42, 55, 2.0, 10], [28, 64, 2.2, 10], [22, 78, 2.4, 10], [29, 92, 2.7, 10],      // esses
+    [44, 97, 3.0, 11], [74, 97, 3.3, 11], [104, 97, 3.6, 11], [126, 97, 3.8, 11], [139, 101, 4.0, 10], [145, 111, 4.2, 10], [140, 122, 4.2, 10],
+    [126, 126, 4.0, 11], [96, 126, 3.6, 11], [64, 126, 3.2, 11], [32, 126, 3.0, 11], [16, 128, 3.0, 10], [9, 139, 3.0, 10], [15, 150, 3.0, 10],
+    [28, 154, 3.0, 11], [56, 154, 3.2, 11], [84, 154, 3.4, 11], [110, 154, 3.4, 11], [124, 158, 3.4, 10], [130, 168, 3.3, 10], [123, 179, 3.2, 10],
+    [108, 183, 3.0, 12], [70, 183, 2.8, 12], [30, 183, 2.6, 12], [-12, 183, 2.4, 12], [-34, 180, 2.3, 11], [-45, 168, 2.2, 10], [-42, 152, 2.0, 10],
+    [-28, 142, 1.9, 10], [-18, 129, 1.8, 10], [-22, 114, 1.7, 10], [-37, 105, 1.6, 10], [-47, 92, 1.5, 10], [-42, 77, 1.3, 10], [-27, 68, 1.2, 10],      // snake back through the pines
+    [-19, 55, 1.0, 10], [-25, 41, 0.8, 10], [-42, 35, 0.6, 10], [-56, 25, 0.4, 10], [-57, 10, 0.2, 11], [-46, 1, 0, 12],
   ],
   start: [0, 0], finish: [8, 0],
   features: [
-    { type: 'table', at: [36, 0], h: 1.35, up: 7.2, top: 11, down: 15, label: 'First table' },
-    { type: 'bumps', at: [84, 0.4], h: 0.12, len: 3.6, n: 5 },
-    { type: 'rollers', at: [66, 101], h: 0.6, len: 7.5, n: 6, label: 'Rollers' },
-    { type: 'whoops', at: [116, 160], h: 0.40, len: 3.6, n: 12, label: 'Whoops' },
-    { type: 'table', at: [54, 160], h: 1.45, up: 7.6, top: 12, down: 16.5, label: 'Pine table' },
-    { type: 'single', at: [-14.6, 93], h: 0.7, up: 5.6, down: 12 },
+    { type: 'table', at: [36, 0], h: 2.6, up: 11, top: 13, down: 20, label: 'First table' },
+    { type: 'rollers', at: [150, 78], h: 0.6, len: 7.5, n: 5, label: 'Rollers' },
+    { type: 'table', at: [70, 97], h: 2.3, up: 10, top: 10, down: 16, label: 'Pine table' },
+    { type: 'double', at: [98, 126], h: 2.3, up: 10, gap: 11.5, h2: 2.2, down: 17, label: 'Sand double' },
+    { type: 'whoops', at: [56, 154], h: 0.40, len: 3.6, n: 8, label: 'Whoops' },
+    { type: 'table', at: [70, 183], h: 3.1, up: 12, top: 15, down: 23, label: 'The big one' },
   ],
   berms: [
-    { at: [147, 34], h: 1.5, half: 42 }, { at: [28, 76], h: 1.5, half: 30 }, { at: [159, 125], h: 1.7, half: 38 }, { at: [-30, 138], h: 1.4, half: 34 }, { at: [-47, 24], h: 1.3, half: 34 },
+    { at: [128, 7], h: 1.3, half: 18 }, { at: [174, 63], h: 1.6, half: 24 }, { at: [22, 78], h: 1.5, half: 24 }, { at: [145, 111], h: 1.6, half: 22 }, { at: [9, 139], h: 1.6, half: 22 }, { at: [130, 168], h: 1.6, half: 22 },
+    { at: [-45, 168], h: 1.5, half: 24 }, { at: [-19, 125], h: 1.0, half: 14 }, { at: [-47, 90], h: 1.3, half: 18 }, { at: [-20, 52], h: 1.2, half: 16 }, { at: [-58, 14], h: 1.5, half: 24 },
   ],
   surfaces: [],
   land: { rise: 5, ridges: [6, 30] },
@@ -96,13 +101,13 @@ export const SANDS = {
 
 // Long climbs and drops between the red cliffs of a desert canyon.
 export const HILL = {
-  id: 'hill', name: 'Red Canyon', blurb: 'Big climbs and drops between desert cliffs', version: 2, theme: 'canyon',
+  id: 'hill', name: 'Red Canyon', blurb: 'Big climbs and drops between desert cliffs', version: 4, theme: 'canyon',
   bounds: [-92, -44, 180, 212], cell: 0.4,
   points: [
     [-12, 0, 0, 12], [0, 0, 0, 12], [45, 0, 0, 12], [88, 0, 0, 12], [111, 9, 0.6, 12], [122, 31, 2.6, 12],
     [122, 60, 7, 11], [122, 90, 12, 11], [122, 120, 16.5, 11], [117, 143, 18.4, 11], [102, 158, 19, 11], [82, 160, 19, 11], [65, 151, 18.6, 10],
     [58, 133, 17, 11], [58, 105, 12.5, 11], [58, 78, 7.8, 11], [57, 58, 5.0, 10], [50, 46, 4.0, 10], [38, 42, 3.8, 10], [26, 46, 4.0, 10],
-    [18, 60, 5.0, 10], [18, 90, 9.5, 11], [18, 120, 14.2, 11], [14, 142, 17.2, 11], [0, 158, 18.4, 11], [-20, 159, 18.2, 11], [-35, 147, 17.2, 11],
+    [18, 60, 5.0, 10], [24, 73, 6.9, 10], [18, 86, 8.9, 10], [11, 97, 10.6, 10], [17, 109, 12.5, 10], [23, 120, 14.2, 10], [17, 133, 16.0, 10], [11, 146, 17.4, 10],      // climbing esses [0, 158, 18.4, 11], [-20, 159, 18.2, 11], [-35, 147, 17.2, 11],
     [-40, 126, 14.6, 12], [-40, 95, 9.2, 12], [-40, 65, 4.4, 12], [-40, 38, 1.2, 12], [-39, 24, 0.4, 12], [-29, 7, 0, 12],
   ],
   start: [2, 0], finish: [10, 0],
@@ -111,12 +116,11 @@ export const HILL = {
     { type: 'double', at: [122, 70], h: 1.35, up: 7.2, gap: 11, h2: 1.45, down: 15.5, label: 'Uphill double' },
     { type: 'rollers', at: [106, 156.5], h: 0.4, len: 6, n: 4 },
     { type: 'table', at: [58, 118], h: 1.25, up: 7.8, top: 16, down: 17.5, label: 'The drop' },
-    { type: 'single', at: [17.1, 67.9], h: 0.9, up: 5.5, down: 18.5 }, { type: 'single', at: [18, 98], h: 0.9, up: 5.5, down: 18.5 },
     { type: 'table', at: [-40.4, 112.4], h: 1.45, up: 8.4, top: 18, down: 19, label: 'Skyline' },
     { type: 'bumps', at: [-40, 58], h: 0.12, len: 3.6, n: 5 },
   ],
   berms: [
-    { at: [111, 9], h: 1.6, half: 34 }, { at: [105, 155], h: 1.4, half: 34 }, { at: [62, 146], h: 1.2, half: 20 }, { at: [38, 42], h: 1.6, half: 30 }, { at: [3, 155], h: 1.3, half: 28 }, { at: [-36, 144], h: 1.4, half: 24 }, { at: [-33, 11], h: 1.4, half: 28 },
+    { at: [111, 9], h: 1.6, half: 34 }, { at: [105, 155], h: 1.4, half: 34 }, { at: [62, 146], h: 1.2, half: 20 }, { at: [38, 42], h: 1.6, half: 30 }, { at: [24, 73], h: 1.0, half: 12 }, { at: [11, 97], h: 1.0, half: 12 }, { at: [23, 120], h: 1.0, half: 12 }, { at: [3, 155], h: 1.3, half: 22 }, { at: [-36, 144], h: 1.4, half: 24 }, { at: [-33, 11], h: 1.4, half: 28 },
   ],
   surfaces: [{ at: [38, 42], half: 16, surf: 1 }],
   land: { rise: 3, mesas: [19, 46] }, gate: [58, 72],
@@ -125,7 +129,7 @@ export const HILL = {
 
 // Tight lanes full of jumps, after stadium supercross.
 export const RHYTHM = {
-  id: 'rhythm', name: 'Rhythm Park', blurb: 'Supercross night in a full stadium', version: 2, theme: 'stadium', arena: [-54, -20, 130, 120],
+  id: 'rhythm', name: 'Rhythm Park', blurb: 'Supercross night in a full stadium', version: 4, theme: 'stadium', arena: [-54, -20, 130, 120],
   bounds: [-84, -44, 164, 146], cell: 0.4,
   points: [
     [-12, 0, 0, 11], [0, 0, 0, 11], [50, 0, 0, 11], [98, 0, 0, 10], [105.1, 2.9, 0, 10], [108, 10, 0, 10], [105.1, 17.1, 0, 10], [98, 20, 0, 10],
@@ -141,7 +145,7 @@ export const RHYTHM = {
     { type: 'rollers', at: [92, 20], h: 0.8, len: 9, n: 7, label: 'Rhythm lane' },
     { type: 'table', at: [23.4, 40.7], h: 1.35, up: 6.7, top: 9.5, down: 12 }, { type: 'double', at: [58, 40], h: 1.35, up: 6.7, gap: 14, h2: 1.25, down: 13 },
     { type: 'whoops', at: [80, 60], h: 0.36, len: 3.4, n: 12, label: 'Whoops' },
-    { type: 'single', at: [17.9, 80.5], h: 0.8, up: 5, down: 15 }, { type: 'double', at: [44, 80], h: 1.1, up: 6, gap: 10.5, h2: 1.2, down: 10 }, { type: 'table', at: [72, 80], h: 0.8, up: 5, top: 10.5, down: 11 },
+    { type: 'single', at: [17.9, 80.5], h: 0.8, up: 5, down: 15 }, { type: 'double', at: [44, 80], h: 1.1, up: 6, gap: 10.5, h2: 1.2, down: 10 }, { type: 'single', at: [73, 80], h: 0.6, up: 4.5, down: 9.5 },
     { type: 'table', at: [86, 100], h: 1.7, up: 7.8, top: 10.5, down: 14.5, label: 'Finish table' }, { type: 'table', at: [44, 100], h: 0.9, up: 5.6, top: 11.5, down: 12.5 },
     { type: 'rollers', at: [-32, 68], h: 0.55, len: 6.5, n: 5 },
   ],
@@ -155,8 +159,8 @@ export const RHYTHM = {
 
 // From an alpine meadow to a rocky summit and back: steep pitches with shelves between them, stones, ledges, and a leap over a ravine.
 export const MOUNTAIN = {
-  mud: 0.9,
-  id: 'mountain', name: 'Eagle Peak', blurb: 'Long and hard: up to the snow, two ravines, steep hairpins down', version: 4, theme: 'mountain',
+  mud: 0.9, worn: 0.85,
+  id: 'mountain', name: 'Eagle Peak', blurb: 'Long and hard: up to the snow, two ravines, steep hairpins down', version: 6, theme: 'mountain',
   bounds: [-206, -206, 216, 230], cell: 0.4,
   points: [
     [-34, 171, 0.2, 13], [-10, 172, 0, 13], [30, 172, 0.2, 13], [66, 171, 0.8, 12], [100, 170, 2.4, 11], [128, 162, 4.6, 11],
@@ -199,25 +203,25 @@ export const MOUNTAIN = {
 
 // Out along the waterline, back over the dunes, after the beach races of Le Touquet and Scheveningen.
 export const BEACH = {
-  id: 'beach', name: 'Shipwreck Bay', blurb: 'Splash through the surf, fly over the dunes', version: 2, theme: 'beach',
+  id: 'beach', name: 'Shipwreck Bay', blurb: 'Splash through the surf, fly over the dunes', version: 4, theme: 'beach',
   bounds: [-140, -92, 232, 176], cell: 0.4, ground: 3,
   points: [
-    [-50, 92, 1.1, 16], [-20, 93, 1.0, 17], [20, 94, 0.9, 17], [60, 97, 0.6, 16], [92, 102, 0.05, 16], [120, 106, -0.16, 16], [146, 101, 0.1, 15],
-    [165, 85, 1.3, 13], [168, 63, 4.6, 12], [156, 44, 8.6, 11], [136, 35, 8.0, 11], [114, 34, 4.6, 11], [94, 36, 7.4, 11], [74, 44, 4.4, 11],
-    [54, 52, 6.6, 11], [34, 52, 4.0, 11], [20, 40, 4.8, 11], [21, 22, 8.6, 11], [34, 8, 11.0, 11], [56, 0, 8.2, 11], [80, -4, 11.4, 11], [104, -10, 8.4, 11],
-    [120, -24, 9.4, 11], [116, -43, 11.6, 11], [98, -52, 12.0, 11], [74, -50, 9.0, 11], [48, -46, 12.4, 11], [20, -44, 9.4, 11], [-8, -40, 12.8, 11],
-    [-34, -30, 11.2, 11], [-48, -10, 7.4, 11], [-42, 12, 5.4, 11], [-34, 32, 7.4, 11], [-42, 50, 5.4, 12], [-62, 56, 3.6, 12], [-82, 64, 2.2, 13], [-86, 80, 1.4, 14], [-72, 90, 1.2, 15],
+    [-50, 92, 1.1, 15], [-20, 93, 1.0, 17], [20, 94, 0.9, 17], [54, 96, 0.7, 14], [72, 91, 0.7, 12], [88, 93, 0.4, 12], [100, 102, 0.0, 12], [115, 107, -0.18, 13], [129, 101, 0.0, 12], [138, 89, 0.9, 11], [152, 83, 1.8, 11],
+    [165, 77, 3.0, 11], [167, 64, 4.8, 11], [159, 51, 7.0, 10], [143, 43, 7.6, 10], [126, 49, 6.4, 10], [112, 60, 4.8, 10], [96, 61, 5.0, 10], [84, 50, 6.0, 10],
+    [80, 34, 7.4, 10], [68, 23, 8.2, 10], [52, 24, 7.8, 10], [42, 36, 6.6, 10], [34, 50, 5.2, 10], [19, 58, 4.8, 10], [4, 51, 5.2, 10], [-1, 36, 6.4, 10], [4, 20, 7.8, 10],      // through the dunes
+    [14, 7, 8.8, 10], [30, 0, 9.2, 11], [60, 0, 9.4, 11], [92, 0, 9.4, 11], [116, -1, 9.6, 11], [130, -6, 9.8, 10], [135, -17, 10.0, 10], [129, -29, 10.2, 10],
+    [114, -34, 10.4, 11], [80, -34, 10.4, 11], [46, -34, 10.4, 11], [14, -34, 10.2, 11], [-2, -37, 10.0, 10], [-13, -47, 9.8, 10], [-27, -55, 9.4, 10], [-43, -51, 8.8, 10],
+    [-50, -37, 8.0, 10], [-42, -23, 7.2, 10], [-28, -13, 6.6, 10], [-24, 2, 6.0, 10], [-35, 14, 5.4, 10], [-50, 22, 4.8, 10], [-54, 37, 4.2, 10], [-44, 50, 3.8, 10],
+    [-46, 62, 3.4, 10], [-60, 66, 2.8, 11], [-76, 63, 2.2, 11], [-90, 69, 1.8, 11], [-93, 82, 1.5, 12], [-80, 91, 1.2, 14],
   ],
   start: [-44, 92], finish: [-36, 92.4],
   features: [
-    { type: 'table', at: [-0.5, 93.4], h: 1.35, up: 8.4, top: 10, down: 14.5, label: 'Beach table' },
-    { type: 'whoops', at: [38, 95], h: 0.32, len: 3.8, n: 7 },
-    { type: 'table', at: [102, 35], h: 1, up: 7.8, top: 11.5, down: 14.5 },
-    { type: 'table', at: [70, -2], h: 1.1, up: 7.8, top: 10.5, down: 15, label: 'High dune' },
-    { type: 'double', at: [62, -48], h: 1.35, up: 9, gap: 12, h2: 1.35, down: 15, label: 'Dune gap' },
-    { type: 'table', at: [7.4, -42.7], h: 1.25, up: 7.8, top: 10.5, down: 13.5 },
+    { type: 'table', at: [-0.5, 93.4], h: 2.4, up: 10.5, top: 12, down: 19, label: 'Beach table' },
+    { type: 'whoops', at: [43, 95.5], h: 0.32, len: 3.8, n: 4 },
+    { type: 'table', at: [55, 0], h: 2.5, up: 10.5, top: 11, down: 18, label: 'High dune' },
+    { type: 'double', at: [82, -34], h: 2.6, up: 11, gap: 12, h2: 2.5, down: 19, label: 'Dune gap' },
   ],
-  berms: [{ at: [166, 74], h: 1.6, half: 36 }, { at: [24, 44], h: 1.5, half: 28 }, { at: [119, -34], h: 1.7, half: 30 }, { at: [-46, -18], h: 1.7, half: 32 }, { at: [-86, 74], h: 1.4, half: 26 }],
+  berms: [{ at: [78, 91], h: 1.0, half: 14 }, { at: [136, 92], h: 1.0, half: 14 }, { at: [167, 70], h: 1.5, half: 24 }, { at: [143, 43], h: 1.2, half: 16 }, { at: [104, 62], h: 1.1, half: 16 }, { at: [60, 21], h: 1.3, half: 20 }, { at: [2, 48], h: 1.5, half: 26 }, { at: [135, -17], h: 1.7, half: 24 }, { at: [-36, -55], h: 1.6, half: 28 }, { at: [-24, 0], h: 1.1, half: 16 }, { at: [-54, 36], h: 1.3, half: 18 }, { at: [-93, 78], h: 1.5, half: 24 }],
   surfaces: [{ at: [10, 94], half: 48, surf: 0 }],
   land: { rise: 5, ridges: [6.5, 34], sea: 108 },
   look: { ground: 'beach', turf: 'beach', dirt: 0xad946c, sand: 0xd6b987, loose: 0xcbae7c, rock: 0x9a8f80, grass: [0xd2b27c, 0xc5a670, 0xa99a62] },

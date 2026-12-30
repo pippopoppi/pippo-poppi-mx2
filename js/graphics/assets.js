@@ -48,10 +48,10 @@ export function groundMaterial(far = false) {
   m.defines = far ? { FINE: 1, FAR: 1 } : { FINE: 1 };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, GROUND, WATER);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 track; varying highp vec2 vXZ, vTr; varying highp vec3 vWN; varying highp float vY; varying highp vec3 vWP;' + WET_GLSL.vertexHead)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvXZ = (modelMatrix * vec4(transformed, 1.0)).xz; vTr = track; vWN = normal; vY = transformed.y; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + WET_GLSL.vertex);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 track; attribute vec4 wet; varying float vWorn; varying highp vec2 vXZ, vTr; varying highp vec3 vWN; varying highp float vY; varying highp vec3 vWP;' + WET_GLSL.vertexHead)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvXZ = (modelMatrix * vec4(transformed, 1.0)).xz; vTr = track; vWorn = wet.w > 0.5 ? (wet.z - 0.50196) * 0.85 : 0.0; vWN = normal; vY = transformed.y; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + WET_GLSL.vertex);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying highp vec2 vXZ, vTr; uniform sampler2D tD, tDN, tG, tGN; uniform float uSoft; float gGrass; varying highp vec3 vWN; varying highp float vY; uniform sampler2D tR, tRN; uniform vec3 uRock; uniform float uSnow; float gRock = 0.0, gSnow = 0.0; vec2 rUV;
+      varying float vWorn; varying highp vec2 vXZ, vTr; uniform sampler2D tD, tDN, tG, tGN; uniform float uSoft; float gGrass; varying highp vec3 vWN; varying highp float vY; uniform sampler2D tR, tRN; uniform vec3 uRock; uniform float uSnow; float gRock = 0.0, gSnow = 0.0; vec2 rUV;
       const mat2 TURN = mat2(0.80, 0.60, -0.60, 0.80); varying highp vec3 vWP;${WET_GLSL.head}`)
       .replace('#include <color_fragment>', `
       vec3 dA = texture2D(tD, vXZ * 0.42).rgb, gA = texture2D(tG, vXZ * 0.36).rgb;
@@ -69,16 +69,12 @@ export function groundMaterial(far = false) {
       #else
       float nearby = 1.0 - smoothstep(48.0, 84.0, length(vViewPosition));
       if (onT > 0.01) {
-        float sc = texture2D(tD, vec2(vTr.x * 0.33, vTr.y * 0.045)).g + texture2D(tD, vec2(vTr.x * 0.83 + 0.4, vTr.y * 0.090)).g - 0.92, rut = 0.0, edge = 0.0;
-        #ifdef FINE
-        if (nearby > 0.0) for (int k = 0; k < 5; k++) {
-          float f = float(k), c = (f - 2.0) * 0.95 + 0.85 * sin(vTr.y * (0.031 + 0.007 * f) + f * 2.1) + 0.25 * sin(vTr.y * 0.13 + f), d = abs(vTr.x - c), w = 0.5 + 0.5 * sin(vTr.y * 0.045 * (1.0 + 0.3 * f) + f * 1.7);
-          rut = max(rut, w * (1.0 - smoothstep(0.05, 0.12, d)) * (0.72 + 0.28 * step(0.45, fract(vTr.y * 7.0 + 0.5 * step(0.0, vTr.x - c))))); edge = max(edge, w * smoothstep(0.09, 0.14, d) * (1.0 - smoothstep(0.14, 0.26, d)));
-        }
-        #endif
-        diffuseColor.rgb *= 1.0 + onT * mix(-0.02, sc * 0.55 - 0.40 * rut + 0.20 * edge, nearby);
+        float sc = texture2D(tD, vec2(vTr.x * 0.33, vTr.y * 0.045)).g + texture2D(tD, vec2(vTr.x * 0.83 + 0.4, vTr.y * 0.090)).g - 0.92, rut = 0.0;
+        rut = (1.0 - smoothstep(-0.10, -0.03, vWorn)) * (0.55 + 0.45 * step(0.45, fract(vTr.y * 7.0 + 0.5 * step(0.5, fract(vTr.x * 9.0)))));      // knobs printed into the bottom of real ruts
+        diffuseColor.rgb *= 1.0 + onT * mix(-0.02, sc * 0.55 - 0.22 * rut, nearby);
       }
       #endif
+      diffuseColor.rgb *= 1.0 + (1.0 - gGrass) * clamp(vWorn * (vWorn < 0.0 ? 3.2 : 2.2), -0.45, 0.22);      // damp and shaded below, dry and pale on top
       #ifdef ROCK
         vec3 wn = normalize(vWN), an = abs(wn); float off = smoothstep(4.5, 7.5, abs(vTr.x));
         rUV = (an.y > 0.86 ? vXZ : vec2(an.x > an.z ? vXZ.y : vXZ.x, vY)) * 0.13;

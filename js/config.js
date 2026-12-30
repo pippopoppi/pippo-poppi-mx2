@@ -17,9 +17,12 @@ export const SURFACES = [
  *  nerve: how big a mistake the rider can save. 1 = normal; more saves more. */
 export const HELP = { easy: { assist: 1.0, nerve: 1.6 }, normal: { assist: 0.55, nerve: 1.0 }, pro: { assist: 0.12, nerve: 0.85 } };
 export const CRASH = { respawnDelay: 2.1 };
+/** A worn track (js/track/wear.js), metres. Real ground: it is ridden on, so changing it changes lap times. rut: depth in bends, groove: on straights, width: half width of a rut; brake and chop: height of the bumps before and after bends, and their lengths;
+ *  holes: how many (0..1), hole: how deep; lump: small unevenness; side: loose dirt along the edges. How worn each track is: `worn` in the track data (none = 1). */
+export const WEAR = { cell: 0.2, rut: 0.29, groove: 0.065, width: 0.32, brake: 0.13, brakeLength: 2.3, chop: 0.06, chopLength: 1.35, holes: 0.30, hole: 0.09, lump: 0.028, side: 0.10 };
 /** Mud and puddles (js/graphics/wetness.js), looks only. levels: how much of the muddy places and of the rain counts, for Off, Some and After rain.
- *  pool: how much of the ground is under water, from damp to soaked (lower = more). slope: how level it must be. dip: metres around a point that decide whether it lies low. */
-export const WET = { levels: [[0, 0], [1, 0], [1, 0.85]], pool: [0.98, 0.56], slope: [0.975, 0.996], dip: 2, darken: 0.45 };
+ *  pool: how much of the ground is under water, from damp to soaked (lower = more). slope: how level it must be. sink: how much water prefers ruts and holes; dip: metres around a point that decide whether it lies low. */
+export const WET = { levels: [[0, 0], [1, 0], [1, 0.85]], pool: [0.98, 0.56], slope: [0.975, 0.996], dip: 2, darken: 0.45, sink: 4 };
 /** Dirt on the bike, 0..1. Per second at 50 km/h and per wheel: dry ground, mud, puddle, sea. dust = most that dry ground gives. splat = one crash. */
 export const DIRT = { dry: 0.004, mud: 0.011, puddle: 0.03, wash: 0.25, dust: 0.28, max: 0.85, splat: 0.12 };
 /** Dust, clumps, water and smoke (js/graphics/particles.js). levels: Off, Light, Full. pools (most at once) and rate: for Low, Medium, High, Ultra graphics.
@@ -32,5 +35,9 @@ export const FX = {
 };
 /** Shadows of drifting clouds: metres before the pattern repeats, wind in metres per second. How cloudy each track is: js/graphics/moods.js. */
 export const CLOUDS = { size: 460, wind: [7, 3] };
+/** Bike and rider mirrored in puddles (js/graphics/pond.js): size of the picture in pixels for Low, Medium, High, Ultra graphics, 0 = none. */
+export const POND = { size: [0, 0, 384, 512] };
+/** Light on the bike and rider that depends on the place (js/graphics/bounce.js). strength: how much of the light on the ground comes back up (the bike shades part of it itself); shade: how much sky one tree hides at most; least: sky that is always left; settle: how fast it follows, per second. */
+export const BOUNCE = { strength: 0.55, shade: 0.55, least: 0.35, settle: 6 };
 /** Light glow (js/graphics/glow.js). threshold: only light brighter than this glows (white paint in full sun is about 1.5); limit: the most one point can give; radius: how far it spreads, 0..1; from: lowest graphics level that has it; samples: smoothing of edges per graphics level, the dearest part. */
 export const GLOW = { threshold: 2.0, limit: 8, strength: 0.16, radius: 0.75, steps: 4, from: 2, samples: [2, 2, 2, 4] };

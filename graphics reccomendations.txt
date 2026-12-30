@@ -1,0 +1,115 @@
+# Motocross game: graphics features
+
+## Context
+I'm building a motocross game: dirt bikes racing on outdoor tracks with jumps, berms, ruts, mud and dust.
+
+- Engine/framework: [Unity / Unreal / Godot / Three.js / not decided]
+- Target platform: [PC / browser / console / mobile]
+- Target hardware: [e.g. RTX 3060 at 1080p]
+- Visual style: [realistic / stylized]
+- Camera: [third-person chase / first-person / both]
+
+Performance target: 60 FPS (16.6 ms per frame) during a full race.
+
+## Before writing code
+1. Read the project and summarize the engine, render pipeline and existing assets.
+2. If the engine is undecided, recommend one with reasons and wait for my answer.
+3. For each feature below, say whether the engine has it built in. Prefer built-in or well-maintained solutions over custom code.
+4. Flag anything unrealistic for my platform and suggest a cheaper alternative.
+5. Show me a phased plan and wait for my approval.
+
+## Features
+
+### 1. Blender asset pipeline
+- Write Python scripts that run Blender headless to validate and export models.
+- Assets: bike, rider, track props, trees, rocks, barriers.
+- Keep wheels, fork, swingarm and handlebars as separate parts with correct pivots, so suspension and steering can animate.
+- Apply transforms and use real-world scale (1 unit = 1 m, or convert for the engine).
+- Generate 3 LODs per asset and simple collision meshes.
+- Export to glTF or FBX, whichever suits the engine.
+- Use simple placeholder models where final art is missing.
+
+### 2. PBR materials
+- Use a metallic/roughness workflow: albedo, normal, roughness, metallic, AO.
+- Materials: painted plastic, bare metal, rubber, rider fabric, dry dirt, wet mud, grass, rock.
+- Add a 0-1 "wetness" parameter that darkens dirt and lowers its roughness.
+- Add a 0-1 "dirtiness" parameter that builds up mud on the bike and rider during a race.
+- Light materials with an HDR environment map.
+
+### 3. Normal maps
+- Use them for small detail: tire knobs, dirt grain, fabric weave, scratches.
+- Bake high-poly to low-poly in Blender where useful.
+- Blend a tiling detail normal on terrain near the camera to hide repetition.
+- Match the engine's normal format (OpenGL +Y or DirectX -Y) and import as linear, not sRGB.
+- Use real geometry for jumps, berms and deep ruts, since they affect the silhouette and physics.
+
+### 4. Instancing
+- Use GPU instancing for grass, trees, rocks, hay bales, fences and crowd.
+- Vary scale, rotation and tint per instance.
+- Add per-chunk frustum culling, LODs and distance fade.
+- Scatter from a density mask that keeps the racing line clear.
+- Goal: 50,000+ grass instances on PC, with few draw calls.
+
+### 5. Volumetric clouds
+- Raymarch a cloud layer using 3D noise, with sun scattering and slow wind movement.
+- Expose coverage, density, height and wind speed, with clear, cloudy and storm presets.
+- Render at half or quarter resolution with temporal reprojection.
+- Cast soft moving cloud shadows on the track.
+- Provide a skybox fallback for low settings.
+
+### 6. Shadow maps
+- Use cascaded shadow maps for the sun (3-4 cascades) with soft filtering.
+- Prioritize sharp, stable shadows for the bike and rider: players use the bike's shadow to judge height and landings during jumps.
+- Prevent shimmering, acne and peter-panning at high speed.
+- Exclude small distant objects from shadow casting.
+
+### 7. Global illumination
+- Goal: natural bounce light, such as warm dirt color on the underside of the bike and soft light under trees.
+- Use baked lightmaps for static scenery and light probes for the bike and riders.
+- Propose real-time GI only if the engine supports it and it fits the budget, or if I need a dynamic time of day.
+
+### 8. Screen space reflections
+- Use them for puddles, wet mud and glossy bike plastics.
+- Drive strength from roughness so dry dirt skips the effect.
+- Fall back to reflection probes or the environment map where screen data is missing, and fade at screen edges.
+- Run at half resolution with denoising.
+
+### 9. Particle system
+- Effects: rear-wheel roost (dirt spray), dust trails, mud splashes, landing bursts, exhaust smoke.
+- Drive emission from gameplay: wheel slip, throttle, speed, surface type and landing force.
+- Dry dirt makes dust, mud makes heavy clumps, puddles make water droplets.
+- Use GPU particles if available, soft particles near the ground, and pooling.
+- Dust should affect visibility behind other riders without hiding the track completely.
+
+### 10. Bloom
+- Render in HDR and apply bloom before tone mapping.
+- Limit it to bright sources: sun glints, headlights, stadium lights, wet highlights.
+- Keep it subtle. Dirt, sky and UI must not glow.
+- Expose threshold, intensity and radius.
+
+## Implementation order
+Complete one phase at a time and stop for my review after each:
+1. Blender pipeline, PBR, normal maps
+2. Shadow maps, global illumination
+3. Instancing
+4. Particle system
+5. Screen space reflections, volumetric clouds
+6. Bloom, final tuning, quality presets
+
+## Starting GPU budget
+Shadows 2.5 ms, GI 2 ms, clouds 2 ms, SSR 1.5 ms, particles 1 ms, bloom 0.5 ms. Adjust for my hardware and explain any changes.
+
+## Requirements for every feature
+- An on/off toggle, plus Low / Medium / High / Ultra settings.
+- Parameters in config or the editor, not hardcoded.
+- One test scene: a short track with a jump, a berm, a puddle, trees and one bike.
+- A debug overlay with FPS, frame time, draw calls and per-effect GPU time where available.
+- No regressions in existing gameplay or physics.
+
+## After each phase, report
+- What changed and in which files
+- How to test it and what I should see
+- Measured frame time before and after. If you can't measure it, say so and tell me how.
+- Known limitations
+
+Start with the "Before writing code" section now.

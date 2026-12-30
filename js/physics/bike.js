@@ -28,8 +28,14 @@ export const GROUND = [
   { grip: 1.0, drag: 0.0, rough: 0.12, roost: 0.75 },   // compact dirt
   { grip: 0.88, drag: 0.5, rough: 0.30, roost: 1.35 },  // loose dirt
   { grip: 0.84, drag: 1.0, rough: 0.35, roost: 0.5 },   // grass
-  { grip: 0.80, drag: 1.5, rough: 0.25, roost: 1.6 },   // sand
+  { grip: 0.84, drag: 0.7, rough: 0.25, roost: 1.6 },   // sand
 ];
+/** What makes the bike heavy. Lengths in metres, inertia in kg m2, mass in kg with rider and fuel (a 450 weighs 103 kg dry).
+ *  spread: how far the mass lies from its centre (more = slower to lean). pull: how hard the rider can tip the bike, as a share of the weight. reach: how briskly he aims for the lean he wants.
+ *  wheels: spin inertia of both wheels and engine; gyro: how much of that is felt (1 = by the book, hardly noticeable in a game). roll: metres a tyre rolls before its grip is there (twice that in sand).
+ *  rut: how much the walls of a rut turn the front wheel; rail: extra grip in one. */
+export const HEFT = { mass: 190, spread: 0.32, pull: 0.40, reach: 5.8, wheels: 1.3, gyro: 14, roll: 0.9, rut: 1.5, rail: 0.22 };
+const ROLL_I = COM_H * COM_H + HEFT.spread * HEFT.spread;      // roll inertia about the tyres, per kg
 const GEAR_TOP = [0.27, 0.45, 0.64, 0.83, 1.06];
 export const idle = () => ({ throttle: 0, brake: 0, steer: 0, lean: 0, preload: false });
 
@@ -52,7 +58,7 @@ export class Bike {
     this.body = this.steer = this.lean = this.throttle = this.brake = 0; this.air = this.crashed = this.wobble = this.preload = 0; this.invuln = 1.2;
     this.gear = 1; while (this.gear < 5 && speed / this.spec.vmax > GEAR_TOP[this.gear - 1] * 0.95) this.gear++; this.rpm = 0.12; this.shiftCut = 0;
     this.wheelF = this.wheelR = this.spinF = 0; this.toLand = 0; this.landPitch = 0; this.leanT = this.flipping = this.airPitch = this.airYaw = 0; this.coyote = 0; this.tick = 0; this.events.length = 0;
-    this.upset = this.wash = this.beta = this.snapT = this.wRoll = 0; this.tip = 0; this.since = 1; this.fall = null;
+    this.upset = this.wash = this.beta = this.snapT = this.wRoll = this.vRoll = 0; this.front = 0.5; this.rail = this.wall = 0; this.tip = 0; this.since = 1; this.fall = null;
   }
   /** how: 'front' over the bars, 'high' thrown up and sideways, 'low' slides away, 'back' looped, undefined = thrown off. side: +1 falls to the right. */
   crash(reason, how, side = Math.sign(this.roll) || 1) {
@@ -117,7 +123,7 @@ export class Bike {
 
     if (ground) {
       this.coyote = 0.13; this.air = 0; this.load = damp(this.load, load, 14, dt);
-      const eff = clamp(this.load, G * 0.45, G * 1.9); let mu = sp.grip * surf.grip;
+      const eff = clamp(this.load, G * 0.45, G * 1.9); let mu = sp.grip * surf.grip * (1 + HEFT.rail * this.rail);
       // -- drive and brakes
       const curve = Math.max(0, 1 - Math.pow(Math.max(0, vT) / sp.vmax, 2.1)); let drive = 0;
       if (this.gR) {
@@ -139,22 +145,27 @@ export class Bike {
       this.beta = vT > 3 ? Math.atan2(vL, vT) : 0; const slip = Math.abs(this.beta), lean = Math.sign(this.roll) || 1;
       if (slip > 0.72 * Math.sqrt(sp.nerve) && vT > 6.5 && this.air === 0) return this.crash('Slid out', 'low', lean);
       // front wheel: hard on the brakes while leaned over
-      this.wash = Math.max(0, this.wash + (this.gF && c.brake > 0.3 ? (Math.hypot(side, stop * 0.95) - 1.10) * 7 * fast : -2.5) * dt); if (this.wash > sp.nerve) return this.crash('Front wheel washed out', 'low', lean);
+      this.wash = Math.max(0, this.wash + (this.gF && c.brake > 0.3 ? (Math.hypot(side, stop * 0.95) / clamp(0.55 + 0.9 * this.front, 1, 1.18) - 1.10) * 7 * fast : -2.5) * dt); if (this.wash > sp.nerve) return this.crash('Front wheel washed out', 'low', lean);
       // sideways and suddenly off the gas: the tyre bites and snaps the bike upright
       this.snapT = Math.max(0, this.snapT - dt); if (slip > 0.30 && vT > 8 && c.throttle < 0.1 && c.brake < 0.1) { this.snapT = 0.25; this.shake((slip - 0.18) * 9 * dt); }
       const latCap = mu * eff, dv = clamp(-vL / 0.055, -latCap, latCap) * dt, fix = Math.abs(dv) > Math.abs(vL) ? -vL : dv;
       this.vx += lx * fix; this.vy += ly * fix; this.vz += lz * fix;
       const bank = G * Math.max(0, rn * Math.sign(this.steer));
-      const rMax = Math.min(Math.abs(vT) / 3.6, ((latCap + bank * 0.8) / Math.max(Math.abs(vT), 3.5)) * (1 + 1.0 * this.slide), 3.0);
-      let wT = -this.steer * rMax * (this.gF ? 1 : 0.45); if (vT < -0.2) wT = -wT;
-      wT -= Math.atan2(vL, Math.max(Math.abs(vT), 2)) * (2.4 - 2.0 * this.slide) * sat(vT / 5);
+      // weight moves to the front wheel on the brakes, which then bites, and to the back on the gas, which makes the bike run wide
+      this.front = damp(this.front, clamp(0.5 - this.acc * COM_H / (WHEELBASE * G), 0.2, 0.85), 9, dt); const bite = clamp(0.55 + 0.9 * this.front, 0.76, 1.18);
+      const rMax = Math.min(Math.abs(vT) / 3.6, ((latCap * bite + bank * 0.8) / Math.max(Math.abs(vT), 3.5)) * (1 + 1.0 * this.slide), 3.0);
+      let ask = -this.steer * rMax * (this.gF ? 1 : 0.45); if (vT < -0.2) ask = -ask;
+      let wT = 0; const right = -Math.atan2(vL - this.wYaw * vT * 0.055, Math.max(Math.abs(vT), 2)) * (2.4 - 2.0 * this.slide) * sat(vT / 5);
       if (assist > 0 && this.guide && Math.abs(c.steer) < 0.2 && vT > 6) {        // hands off: follow the track gently
-        const g = this.guide(this.x, this.z, vT * 0.25), want = g.on ? wrapPi(g.yaw - this.yaw) : 9; if (Math.abs(want) < 0.6) wT += want * assist * 1.5;
+        const g = this.guide(this.x, this.z, vT * 0.25), want = g.on ? wrapPi(g.yaw - this.yaw) : 9; if (Math.abs(want) < 0.6) ask += want * assist * 1.5;
       }
-      const shake = Math.max(this.wobble, this.upset * 0.75); if (shake > 0) wT += Math.sin(this.tick * 0.22) * shake * 1.1;
-      this.wYaw = damp(this.wYaw, wT, 9.5, dt);
-      const leanWant = clamp(-Math.atan((this.wYaw * vT) / G) * 1.02, -0.98, 0.98) + Math.sin(this.tick * 0.19) * shake * 0.28;
-      this.roll = damp(this.roll, leanWant, 8.5, dt);
+      // leaning: the rider pushes towards the lean this turn needs, the mass resists, and the spinning wheels resist more the faster they turn. Only the lean he really has turns the bike; at walking pace the bars do, and in a slide the back wheel swings round by itself
+      const heavy = lerp(1, 0.62, sat((assist - 0.55) / 0.45)), k = HEFT.reach / heavy, most = HEFT.pull * G * COM_H / ROLL_I / heavy, gyro = HEFT.gyro * heavy * HEFT.wheels * Math.abs(vT) / (R_F * HEFT.mass * ROLL_I * 4);
+      const shake = Math.max(this.wobble, this.upset * 0.75), leanWant = clamp(-Math.atan((ask * vT) / G) * 1.02, -0.98, 0.98) + Math.sin(this.tick * 0.19) * shake * 0.28;
+      this.vRoll += clamp((leanWant - this.roll) * k * k - this.vRoll * 2 * k, -most, most) * dt; this.vRoll *= Math.exp(-gyro * dt); this.roll += this.vRoll * dt;
+      const slow = 1 - smooth(2, 6, Math.abs(vT)), turn = clamp(-Math.tan(clamp(this.roll, -1, 1) / 1.02) * G / (Math.abs(vT) < 1 ? 1 : vT), -3, 3); wT = lerp(turn, ask * lerp(1, 1.12 / bite, sat(this.slide * 2)), Math.max(slow, sat(this.slide * 2.2))) * (this.gF ? 1 : 0.6) + right;
+      this.ruts(rx, rz, dt); wT -= this.wall * HEFT.rut * sat(vT / 4); if (shake > 0) wT += Math.sin(this.tick * 0.22) * shake * 1.1;
+      this.wYaw = damp(this.wYaw, wT, clamp(Math.abs(vT) / (HEFT.roll * (this.surf === 3 ? 2 : 1)), 6, 15), dt);      // the tyres need a little way before they pull
       // -- weight shift, wheelies
       const rel = wrapPi(this.pitch - this.slopePitch); torque -= this.lean * 5.5 + this.body * 1.2;
       if (this.lean < -0.35 && c.throttle > 0.6 && vT > 2 && vT < 19) torque += 11 * -this.lean * sat(1.2 - rel) * (1 - smooth(0.8, 1, assist) * smooth(0.35, 0.7, rel));
@@ -184,8 +195,15 @@ export class Bike {
     this.collide();
   }
 
+  /** Ruts under the wheels: wall = how steeply the front wheel is pushed to the right (+) or left, rail = how deep both wheels sit in one. */
+  ruts(rx, rz, dt) {
+    const T = this.terrain; if (!T.worn) return; const g = this._g ||= [0, 0], hx = rz, hz = -rx, a = T.worn(this.x + hx * HALF, this.z + hz * HALF, g), push = this.gF ? clamp(-(g[0] * rx + g[1] * rz), -0.8, 0.8) : 0, b = T.worn(this.x - hx * HALF, this.z - hz * HALF);
+    this.wall = damp(this.wall, push, 14, dt); this.rail = damp(this.rail, sat((-0.04 - (a + b) / 2) / 0.12), 8, dt);
+  }
+
   // ------------------------------------------------------------------ airborne
   onTakeoff() {
+    this.vRoll = 0;
     this.air = 1e-4; this.leanT = this.flipping = this.airPitch = this.airYaw = 0; this.offX = this.x; this.offZ = this.z;
     this.wPitch *= 0.35 + 0.35 * (1 - this.spec.assist);   // rebound from the lip is softened so a neutral jump flies nearly level
     if (this.vy > 2.5) this.events.push({ type: 'takeoff', vy: this.vy });

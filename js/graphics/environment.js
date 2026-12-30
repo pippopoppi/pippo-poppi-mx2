@@ -116,27 +116,34 @@ export class Environment {
       };
       const ring = []; for (let i = 0; i < m; i++) ring.push([i, 0]); for (let j = 0; j < m; j++) ring.push([m, j]); for (let i = m; i > 0; i--) ring.push([i, m]); for (let j = m; j > 0; j--) ring.push([0, j]);
       const uv = []; for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) uv.push(i / m * 6, j / m * 6); for (const [i, j] of ring) uv.push(i / m * 6, j / m * 6);
-      return { m, w, ring, uv: new THREE.BufferAttribute(new Float32Array(uv), 2), lods: [1, 2, 4].map(idx) };
+      return { m, w, ring, uv: new THREE.BufferAttribute(new Float32Array(uv), 2), lods: (step < 1 ? [1, 2, 4, 8] : [1, 1, 2, 4]).map(idx) };
     })();
     for (let J = 0; J < nz; J++) for (let I = 0; I < nx; I++) {
       let near = 99; for (let j = 0; j <= CH; j += 4) for (let i = 0; i <= CH; i += 4) near = Math.min(near, T.edge[(J * CH + j) * T.nx + I * CH + i]);
-      const step = near < 1.5 ? 1 : 4, q = grid(step), w = q.w, cnt = w * w + q.ring.length;
-      const P = new Float32Array(cnt * 3), N = new Int8Array(cnt * 4), K = new Uint8Array(cnt * 4), W = new Float32Array(cnt * 2), D = new Uint8Array(cnt * 2), ox = T.x0 + I * CH * c, oz = T.z0 + J * CH * c;
+      const step = near < 1.5 ? T.fine ? 0.5 : 1 : 4, q = grid(step), w = q.w, cnt = w * w + q.ring.length;
+      const P = new Float32Array(cnt * 3), N = new Int8Array(cnt * 4), K = new Uint8Array(cnt * 4), W = new Float32Array(cnt * 2), D = new Uint8Array(cnt * 4), ox = T.x0 + I * CH * c, oz = T.z0 + J * CH * c;
       const local = this.shade.filter((s) => s[0] > ox - 5 && s[0] < ox + 21 && s[1] > oz - 5 && s[1] < oz + 21);
       const put = (v, i, j, drop) => {
-        const x = ox + i * step * c, z = oz + j * step * c, h = T.normal(x, z, n3), k = (J * CH + j * step) * T.nx + I * CH + i * step;
+        if (step < 1 && (i & 1 || j & 1)) return between(v, i, j, drop);
+        const x = ox + i * step * c, z = oz + j * step * c, h = T.normal(x, z, n3), k = (J * CH + j * step) * T.nx + I * CH + i * step; D[v * 4 + 2] = Math.min(255, Math.max(0, 128 + T.worn(x, z) * 300)); D[v * 4 + 3] = 255;
         P[v * 3] = x - ox; P[v * 3 + 1] = h - drop; P[v * 3 + 2] = z - oz; N[v * 4] = n3[0] * 127; N[v * 4 + 1] = n3[1] * 127; N[v * 4 + 2] = n3[2] * 127;
-        W[v * 2] = T.s[k] >= 0 ? T.lat[k] : 99; W[v * 2 + 1] = Math.max(0, T.s[k]); D[v * 2] = wet[k * 2]; D[v * 2 + 1] = wet[k * 2 + 1];
+        W[v * 2] = T.s[k] >= 0 ? T.lat[k] : 99; W[v * 2 + 1] = Math.max(0, T.s[k]); D[v * 4] = wet[k * 2]; D[v * 4 + 1] = wet[k * 2 + 1];
         const grassy = this.colorAt(track, k, x, z, 1 - n3[1], col);
         let sh = 1; for (const s of local) { const d = Math.hypot(x - s[0], z - s[1]) / s[2]; if (d < 1) sh = Math.min(sh, 0.76 + 0.24 * smooth(0.55, 1, d)); }
         if (start >= 0 && T.s[k] >= 0 && Math.abs(T.s[k] - start) < 0.8 && T.edge[k] < -0.3) { const chk = (Math.floor(T.s[k] / 0.8 + 50) + Math.floor(T.lat[k] / 0.8 + 50)) & 1; col[0] = col[1] = col[2] = chk ? 0.75 : 0.04; }
         for (let a = 0; a < 3; a++) K[v * 4 + a] = Math.min(255, Math.max(0, col[a] * sh * 255)); K[v * 4 + 3] = grassy * 255;
       };
-      for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) put(j * w + i, i, j, 0);
+      // a point between two nodes: its own height and slope, everything else from the nodes beside it
+      const between = (v, i, j, drop) => {
+        const x = ox + i * step * c, z = oz + j * step * c, h = T.normal(x, z, n3), di = i & 1, dj = j & 1, a = (j - dj) * w + i - di, b = (j + dj) * w + i + di, far = Math.abs(W[a * 2 + 1] - W[b * 2 + 1]) > 3 || Math.abs(W[a * 2] - W[b * 2]) > 3;
+        P[v * 3] = x - ox; P[v * 3 + 1] = h - drop; P[v * 3 + 2] = z - oz; N[v * 4] = n3[0] * 127; N[v * 4 + 1] = n3[1] * 127; N[v * 4 + 2] = n3[2] * 127; for (const q of [0, 1]) W[v * 2 + q] = far ? W[a * 2 + q] : (W[a * 2 + q] + W[b * 2 + q]) / 2;
+        for (let q = 0; q < 4; q++) K[v * 4 + q] = (K[a * 4 + q] + K[b * 4 + q]) / 2; for (const q of [0, 1]) D[v * 4 + q] = (D[a * 4 + q] + D[b * 4 + q]) / 2; D[v * 4 + 2] = Math.min(255, Math.max(0, 128 + T.worn(x, z) * 300)); D[v * 4 + 3] = 255;
+      };
+      for (const odd of step < 1 ? [0, 1] : [2]) for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) if (odd === 2 || ((i | j) & 1) === odd) put(j * w + i, i, j, 0);
       q.ring.forEach(([i, j], k) => put(w * w + k, i, j, 0.35));
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(K, 4, true)); g.setAttribute('track', new THREE.BufferAttribute(W, 2)); if (step === 1) g.setAttribute('wet', new THREE.BufferAttribute(D, 2, true)); g.setIndex(q.lods[0]); g.computeBoundingSphere();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(K, 4, true)); g.setAttribute('track', new THREE.BufferAttribute(W, 2)); if (step <= 1) g.setAttribute('wet', new THREE.BufferAttribute(D, 4, true)); g.setIndex(q.lods[0]); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.terrainMat); m.position.set(ox, 0, oz); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.group.add(m);
-      if (step === 1) { const t = { m, g, lods: q.lods, x: ox + CH * c / 2, z: oz + CH * c / 2, r: 11, l: 0 }; this.chunks.push(t); (slabs[`${Math.floor(I / 4)},${Math.floor(J / 4)}`] ||= []).push(t); }
+      if (step <= 1) { const t = { m, g, lods: q.lods, x: ox + CH * c / 2, z: oz + CH * c / 2, r: 11, l: 0 }; this.chunks.push(t); (slabs[`${Math.floor(I / 4)},${Math.floor(J / 4)}`] ||= []).push(t); }
       else (blocks[`${Math.floor(I / 3)},${Math.floor(J / 3)}`] ||= []).push(m);
     }
     // the coarse ground away from the track: nine tiles in one, so there are far fewer things to handle per frame
@@ -146,7 +153,7 @@ export class Environment {
     }
     // far away, up to sixteen fine tiles are drawn as one simple slab: a hundred draw calls fewer on winding tracks
     for (const tiles of Object.values(slabs)) {
-      if (tiles.length < 2) continue; const g = mergeGeometries(tiles.map((t) => thin(t.g, t.lods[2]).translate(t.m.position.x, 0, t.m.position.z))); g.computeBoundingSphere(); g.computeBoundingBox(); const b = g.boundingBox, m = new THREE.Mesh(g, this.farMat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; this.group.add(m);
+      if (tiles.length < 2) continue; const g = mergeGeometries(tiles.map((t) => thin(t.g, t.lods[3]).translate(t.m.position.x, 0, t.m.position.z))); g.computeBoundingSphere(); g.computeBoundingBox(); const b = g.boundingBox, m = new THREE.Mesh(g, this.farMat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; this.group.add(m);
       this.slabs.push({ m, tiles, x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2 });
     }
     this.ex = [T.x0, T.z0, T.x0 + nx * CH * c, T.z0 + nz * CH * c];
@@ -203,9 +210,9 @@ export class Environment {
     const at = (q) => h(x, z, x + dx / l * q, z + dz / l * q, q), t = Math.min(1, (r - R[i]) / (R[i + 1] - R[i])); return at(R[i]) * (1 - t) + at(R[i + 1]) * t;
   }
   trees(list) {   // photo cut-outs: the solid trees near the track, then woods out to the hills
-    const r = rand(9), out = [], CELL = { fir: [[0, 9.4], [1, 9.4], [2, 8.4], [3, 7.0]], leaf: [[4, 8.6], [5, 10.5], [6, 13.5], [7, 6.4]], palm: [[0, 9.5], [1, 13], [2, 9.5], [3, 9]], desert: [[0, 7.5], [1, 5.2], [2, 4.6], [2, 3.4]] }, { theme, land, look } = this.track.def;
+    this.crowns = []; const r = rand(9), out = [], CELL = { fir: [[0, 9.4], [1, 9.4], [2, 8.4], [3, 7.0]], leaf: [[4, 8.6], [5, 10.5], [6, 13.5], [7, 6.4]], palm: [[0, 9.5], [1, 13], [2, 9.5], [3, 9]], desert: [[0, 7.5], [1, 5.2], [2, 4.6], [2, 3.4]] }, { theme, land, look } = this.track.def;
     const add = (x, z, s, kind, y = this.ground(x, z)) => { const [cell, size] = CELL[kind][Math.floor(r() * 4)]; out.push([x, y - 0.18, z, size * s, cell, r() < 0.5 ? 1 : 0, 0.86 + r() * 0.3]); };
-    for (const t of list) add(t[0], t[1], (theme === 'forest' ? 0.75 : 0.55) + t[2] * 0.42, ['fir', 'leaf', 'palm', 'desert'][t[4]]);
+    for (const t of list) { add(t[0], t[1], (theme === 'forest' ? 0.75 : 0.55) + t[2] * 0.42, ['fir', 'leaf', 'palm', 'desert'][t[4]]); const [x, y, z, H] = out[out.length - 1]; if (t[4] !== 3) this.crowns.push({ x, y, z, H }); }      // what gives shade (bounce.js)
     const [x0, z0, x1, z1] = this.ex, T = this.track.terrain;
     if (!this.track.def.arena) for (let i = 0; i < 30000 && out.length < (theme === 'beach' ? 900 : theme === 'canyon' ? 420 : 3600); i++) {
       const x = x0 - 210 + r() * (x1 - x0 + 420), z = z0 - 210 + r() * (z1 - z0 + 420), inside = x > x0 && x < x1 && z > z0 && z < z1;
@@ -300,15 +307,15 @@ export class Environment {
     for (const m of [this.terrainMat, this.farMat]) if (m) { if (q) m.defines.FINE = 1; else delete m.defines.FINE; m.needsUpdate = true; }
     if (this.track) this.setWet(this.wet ?? 1, q);
     this.q = q; const d = [0, 0.6, 1, 1][q]; if (this.grassCells) for (const c of this.grassCells) { c.im.geometry.instanceCount = Math.floor(c.im.userData.n * d); c.im.visible = c.im.geometry.instanceCount > 0; }
-    this.lodD = [[24, 60], [38, 90], [60, 130], [90, 190]][q]; this.grassD = [0, 65, 100, 160][q];
+    this.lodD = [[7, 24, 60], [12, 38, 90], [17, 60, 130], [28, 90, 190]][q]; this.grassD = [0, 65, 100, 160][q];
     this.scene.fog.near = (this.now?.fog[1] ?? 90) * [0.67, 1, 1.2, 1.3][q]; if (this.crowd) this.crowd.geometry.instanceCount = Math.floor(this.crowd.userData.n * [0.4, 0.75, 1, 1][q]); this.detail = [0.6, 1, 1.5, 2.5][q]; this.share = [0.45, 0.8, 1, 1][q]; for (const v of [this.look, this.lookWide]) v?.p.setX(1e9);
   }
   update(camera, dt) {
     const cam = camera.position;
     if (this.time) this.time.value += dt; if (this.led) this.led.offset.x = (this.led.offset.x + dt * 0.03) % 1; this.dome.position.copy(cam); this.dome.position.y = 0;
-    const [a, b] = this.lodD, far = Math.max(b, 88);
+    const [f, a, b] = this.lodD, far = Math.max(b, 88);
     for (const s of this.slabs) { const on = Math.hypot(s.x - cam.x, s.z - cam.z) - s.r > far; if (on !== s.m.visible) { s.m.visible = on; for (const t of s.tiles) t.m.visible = !on; } }
-    for (const c of this.chunks) { if (!c.m.visible) continue; const d = Math.hypot(c.x - cam.x, c.z - cam.z) - c.r, l = d < a ? 0 : d < b ? 1 : 2; if (l !== c.l) { c.l = l; if (c.lods) c.g.setIndex(c.lods[l]); } c.m.material = d > 88 ? this.farMat : this.terrainMat; }
+    for (const c of this.chunks) { if (!c.m.visible) continue; const d = Math.hypot(c.x - cam.x, c.z - cam.z) - c.r, l = d < f ? 0 : d < a ? 1 : d < b ? 2 : 3; if (l !== c.l) { c.l = l; if (c.lods) c.g.setIndex(c.lods[l]); } c.m.material = d > 88 ? this.farMat : this.terrainMat; }
     if (this.look?.moved(camera)) for (const t of this.thickets) t.update(camera, this.detail);
     if (this.forest && this.lookWide.moved(camera, 5)) this.forest.update(camera, this.share);
     if (this.q) for (const c of this.grassCells) c.im.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < this.grassD + 28;
