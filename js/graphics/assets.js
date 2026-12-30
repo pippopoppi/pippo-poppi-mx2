@@ -147,12 +147,12 @@ export function cutouts(tex, list, { cols, rows, aspect = 1, cross = false, sun,
   const mesh = new THREE.Mesh(g, m); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); mesh.frustumCulled = false; mesh.userData.n = list.length; return mesh;
 }
 
-/** The bikes to choose from. They ride the same and differ in looks. Grips: position in the frame of the bars. */
+/** The bikes to choose from. They ride the same and differ in looks. Grips: position in the frame of the bars. Pipe: end of the exhaust. */
 export const BIKES = [
-  { id: 'red', file: 'bike', name: 'Red 450', blurb: 'Motocross', spring: 0xd80000, grip: [-0.032, 1.094, 0.355] },
-  { id: 'blue', file: 'bike-blue', name: 'Blue 450', blurb: 'Motocross', spring: 0x1a22d8, grip: [-0.032, 1.094, 0.355] },
-  { id: 'orange', file: 'bike-orange', name: 'Orange 450', blurb: 'Enduro, with headlight and hand guards', spring: 0xe8e8e8, grip: [-0.045, 1.068, 0.380] },
-  { id: 'white', file: 'bike-white', name: 'Husqvarna 450', blurb: 'Enduro, white and yellow', spring: 0xf2f2f2, grip: [-0.045, 1.068, 0.380] },
+  { id: 'red', file: 'bike', name: 'Red 450', blurb: 'Motocross', spring: 0xd80000, grip: [-0.032, 1.094, 0.355], pipe: [0.00, 0.845, 0.100] },
+  { id: 'blue', file: 'bike-blue', name: 'Blue 450', blurb: 'Motocross', spring: 0x1a22d8, grip: [-0.032, 1.094, 0.355], pipe: [0.00, 0.845, 0.100] },
+  { id: 'orange', file: 'bike-orange', name: 'Orange 450', blurb: 'Enduro, with headlight and hand guards', spring: 0xe8e8e8, grip: [-0.045, 1.068, 0.380], pipe: [-0.10, 0.928, 0.104] },
+  { id: 'white', file: 'bike-white', name: 'Husqvarna 450', blurb: 'Enduro, white and yellow', spring: 0xf2f2f2, grip: [-0.045, 1.068, 0.380], pipe: [-0.10, 0.928, 0.104] },
 ];
 /** The riders to choose from. Joints: where they are in the model as it was made (standing, arms out); right side, the left is its mirror image. own: keeps the lengths of his own arms, legs and back. */
 export const RIDERS = [

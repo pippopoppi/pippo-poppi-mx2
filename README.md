@@ -29,6 +29,8 @@ The handling model is adapted from [Riding Dirty](https://github.com/willtran87/
 
 **Mud and puddles** (`js/graphics/wetness.js`): water stands where the track is level or lies low. Settings > View > Mud and puddles: Off, Some (each track has its own amount, `mud` in the track data) or After rain. Bike and rider get dirty from mud, puddles, dust and crashes; the sea washes them, and a restart cleans them. This only changes the look: grip stays the same, so lap times stay comparable. The numbers are `WET` and `DIRT` in `js/config.js`.
 
+**Dust, clumps, water and smoke** (`js/graphics/particles.js`): dust in the colour of the track, clumps thrown by the tyres that stay on the ground for a moment, splashes, bursts on landings and crashes, thin exhaust smoke. How much depends on gas, slip, speed, ground and how hard the bike lands. The graphics card moves them. Settings > View > Dust, clumps and smoke: Off, Light or Full; the numbers are `FX` in `js/config.js`.
+
 **Performance:** Settings > View > Performance display (or F3) shows frames per second, time per frame, graphics time where the browser can measure it, draw calls and triangles while riding. The game aims for 16.7 ms per frame. Rocks and props have three levels of detail (`js/graphics/thicket.js`).
 
 ## Run and test

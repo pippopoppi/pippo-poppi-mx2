@@ -19,7 +19,7 @@ export class MotorcycleModel {
     };
     for (const m of Object.values(this.mats)) soil(m, -0.45, 0.35);
     const get = (n) => piece(file, n, this.mats), cx = B.chassisCoM[0], cy = B.chassisCoM[1];
-    this.root = new THREE.Group();
+    this.root = new THREE.Group(); this.pipe = spec.pipe;
     this.body = get('body'); this.body.position.set(-cx, -cy, 0); this.root.add(this.body);
     // steering group: local frame origin at the axis point, y along the steering axis
     this.steer = new THREE.Group(); this.steer.position.set(...GEO.axis0); this.steer.rotation.z = B.rake; this.root.add(this.steer);
