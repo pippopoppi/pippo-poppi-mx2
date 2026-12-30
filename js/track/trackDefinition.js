@@ -10,6 +10,7 @@
 //   whoops { h, len, n }
 //   bumps  { h, len, n }                  mild braking bumps
 // Natural tracks also have:
+//   mud     0..1, how much of the level ground is always muddy (js/graphics/wetness.js); none = dry until it rains
 //   theme   extra files to load (js/graphics/assets.js), sky and light (js/graphics/moods.js) and scenery: mountain, beach, forest, canyon or stadium
 //   arena   [x0, z0, x1, z1]: a stadium stands around this rectangle
 //   rocks   stretches with stones in the track: { at, half (length), h }
@@ -18,6 +19,7 @@
 //   gate    [x, z]: boulders with a slab across, ridden through
 // `ground` is the surface of the whole track (default 0), `look` its colours (soft: 1 = smooth like sand), `blurb` the line shown in the menu.
 export const CIRCUIT = {
+  mud: 0.9,
   id: 'circuit', name: 'Pippo Poppi Circuit', blurb: 'The original. A bit of everything',
   bounds: [-84, -40, 208, 185], cell: 0.4,
   points: [
@@ -63,6 +65,7 @@ export const CIRCUIT = {
 
 // Deep sand between pines, after the sand tracks of Flanders: round bends, rolling humps, few jumps.
 export const SANDS = {
+  mud: 0.5,
   id: 'sands', name: 'Pine Sands', blurb: 'Deep sand in a pine forest at sunset', theme: 'forest',
   bounds: [-88, -44, 204, 200], cell: 0.4, ground: 3,
   points: [
@@ -151,6 +154,7 @@ export const RHYTHM = {
 
 // From an alpine meadow to a rocky summit and back: steep pitches with shelves between them, stones, ledges, and a leap over a ravine.
 export const MOUNTAIN = {
+  mud: 0.9,
   id: 'mountain', name: 'Eagle Peak', blurb: 'Long and hard: up to the snow, two ravines, steep hairpins down', version: 3, theme: 'mountain',
   bounds: [-206, -206, 216, 230], cell: 0.4,
   points: [

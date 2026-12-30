@@ -1,4 +1,5 @@
 import { THREE, Builder, rod } from './geo.js';
+import { soil } from './wetness.js';
 import { BIKES, MODELS, piece } from './assets.js';
 import { BIKE as B } from '../config.js';
 import { GEO } from '../physics/geometry.js';
@@ -16,6 +17,7 @@ export class MotorcycleModel {
       plastic: std({ roughness: 0.32, metalness: 0, map: sheet }), metal: std({ roughness: 0.34, metalness: 0.75, envMapIntensity: 0.9 }),
       rubber: std({ roughness: 0.82, metalness: 0, envMapIntensity: 0.4 }), rubberprint: std({ roughness: 0.7, metalness: 0, envMapIntensity: 0.4, map: sheet }),
     };
+    for (const m of Object.values(this.mats)) soil(m, -0.45, 0.35);
     const get = (n) => piece(file, n, this.mats), cx = B.chassisCoM[0], cy = B.chassisCoM[1];
     this.root = new THREE.Group();
     this.body = get('body'); this.body.position.set(-cx, -cy, 0); this.root.add(this.body);
@@ -27,7 +29,7 @@ export class MotorcycleModel {
     this.swing = get('swing'); this.swing.position.set(...GEO.pivot); this.root.add(this.swing);
     this.wheelR = get('wheelR'); this.wheelR.position.set(-GEO.L, 0, 0); this.swing.add(this.wheelR);
     // the spring stretches, so it is made here. Plain colours: it must not use the graphics sheet
-    this.mats.spring = std({ roughness: 0.4, metalness: 0.2 });
+    this.mats.spring = soil(std({ roughness: 0.4, metalness: 0.2 }), -0.45, 0.35);
     this.shock = new Builder().add('metal', rod([0, 0, 0], [0, 1, 0], 0.012), C.alloy).add('spring', (() => { const p = []; for (let i = 0; i <= 70; i++) p.push(new THREE.Vector3(Math.cos(i * 0.72) * 0.032, 0.25 + i / 70 * 0.62, Math.sin(i * 0.72) * 0.032)); return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 90, 0.0065, 5); })(), spec.spring).build(this.mats);
     this.root.add(this.shock);
     this._a = new THREE.Vector3(); this._b = new THREE.Vector3(); this._u = new THREE.Vector3(0, 1, 0);

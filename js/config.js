@@ -16,3 +16,8 @@ export const SURFACES = [
  *  nerve: how big a mistake the rider can save. 1 = normal; more saves more. */
 export const HELP = { easy: { assist: 1.0, nerve: 1.6 }, normal: { assist: 0.55, nerve: 1.0 }, pro: { assist: 0.12, nerve: 0.85 } };
 export const CRASH = { respawnDelay: 2.1 };
+/** Mud and puddles (js/graphics/wetness.js), looks only. levels: how much of the muddy places and of the rain counts, for Off, Some and After rain.
+ *  pool: how much of the ground is under water, from damp to soaked (lower = more). slope: how level it must be. dip: metres around a point that decide whether it lies low. */
+export const WET = { levels: [[0, 0], [1, 0], [1, 0.85]], pool: [0.98, 0.56], slope: [0.975, 0.996], dip: 2, darken: 0.45 };
+/** Dirt on the bike, 0..1. Per second at 50 km/h and per wheel: dry ground, mud, puddle, sea. dust = most that dry ground gives. splat = one crash. */
+export const DIRT = { dry: 0.004, mud: 0.011, puddle: 0.03, wash: 0.25, dust: 0.28, max: 0.85, splat: 0.12 };

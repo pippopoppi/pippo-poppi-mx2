@@ -1,4 +1,5 @@
 import { THREE } from './geo.js';
+import { WATER, WET_GLSL } from './wetness.js';
 import { GLTFLoader } from '../../vendor/GLTFLoader.js';
 
 /** Picture files used by the scenery (sources and licences in THIRD_PARTY.md). Loaded once, before the game starts. */
@@ -45,12 +46,12 @@ export function groundMaterial(far = false) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.defines = far ? { FINE: 1, FAR: 1 } : { FINE: 1 };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, GROUND);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 track; varying highp vec2 vXZ, vTr; varying highp vec3 vWN; varying highp float vY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvXZ = (modelMatrix * vec4(transformed, 1.0)).xz; vTr = track; vWN = normal; vY = transformed.y;');
+    Object.assign(s.uniforms, GROUND, WATER);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 track; varying highp vec2 vXZ, vTr; varying highp vec3 vWN; varying highp float vY; varying highp vec3 vWP;' + WET_GLSL.vertexHead)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvXZ = (modelMatrix * vec4(transformed, 1.0)).xz; vTr = track; vWN = normal; vY = transformed.y; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + WET_GLSL.vertex);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying highp vec2 vXZ, vTr; uniform sampler2D tD, tDN, tG, tGN; uniform float uSoft; float gGrass; varying highp vec3 vWN; varying highp float vY; uniform sampler2D tR, tRN; uniform vec3 uRock; uniform float uSnow; float gRock = 0.0, gSnow = 0.0; vec2 rUV;
-      const mat2 TURN = mat2(0.80, 0.60, -0.60, 0.80);`)
+      const mat2 TURN = mat2(0.80, 0.60, -0.60, 0.80); varying highp vec3 vWP;${WET_GLSL.head}`)
       .replace('#include <color_fragment>', `
       vec3 dA = texture2D(tD, vXZ * 0.42).rgb, gA = texture2D(tG, vXZ * 0.36).rgb;
       #ifdef FINE   // a second, larger and turned copy hides the repetition
@@ -91,7 +92,8 @@ export function groundMaterial(far = false) {
       #endif
       #ifdef SHORE
         float wet = 1.0 - smoothstep(0.10, 0.75, vY + (dA.g - 0.46) * 0.5); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.49, 0.50), wet);
-      #endif`)
+      #endif${WET_GLSL.colour}`)
+      .replace('#include <opaque_fragment>', WET_GLSL.shine)
       .replace('#include <normal_fragment_maps>', `
       #if defined(FINE) && !defined(FAR)
         vec2 nD = texture2D(tDN, vXZ * 0.42).xy * 2.0 - 1.0, nG = texture2D(tGN, vXZ * 0.36).xy * 2.0 - 1.0;
@@ -99,7 +101,7 @@ export function groundMaterial(far = false) {
         #ifdef ROCK
           nn = mix(nn, (texture2D(tRN, rUV).xy * 2.0 - 1.0) * 1.1 * nearby, gRock) * (1.0 - 0.8 * gSnow);
         #endif
-        normal = normalize(normal + (viewMatrix * vec4(nn.x, 0.0, nn.y, 0.0)).xyz);
+${WET_GLSL.relief}        normal = normalize(normal + (viewMatrix * vec4(nn.x, 0.0, nn.y, 0.0)).xyz);
       #endif`);
   };
   return m;

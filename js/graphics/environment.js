@@ -6,6 +6,7 @@ import { LIVERY as C } from './motorcycleModel.js';
 import { dress } from './scenery.js';
 import { stadium } from './stadium.js';
 import { MOODS } from './moods.js';
+import { setWater, wetMap } from './wetness.js';
 import { dressGround, TEX, boxMaterial, cutouts, groundMaterial, setSharpness } from './assets.js';
 
 const CH = 40;                                   // cells per terrain chunk
@@ -95,7 +96,7 @@ export class Environment {
   }
 
   terrain(track) {
-    const T = track.terrain, c = T.cell, nx = Math.floor((T.nx - 1) / CH), nz = Math.floor((T.nz - 1) / CH), n3 = new Float64Array(3), col = [0, 0, 0];
+    const wet = wetMap(track), T = track.terrain, c = T.cell, nx = Math.floor((T.nx - 1) / CH), nz = Math.floor((T.nz - 1) / CH), n3 = new Float64Array(3), col = [0, 0, 0];
     const start = track.kind === 'circuit' ? track.finish : -1;
     const blocks = {}, grids = {};                         // shared indices and uvs per resolution
     const grid = (step) => grids[step] ||= (() => {
@@ -113,12 +114,12 @@ export class Environment {
     for (let J = 0; J < nz; J++) for (let I = 0; I < nx; I++) {
       let near = 99; for (let j = 0; j <= CH; j += 4) for (let i = 0; i <= CH; i += 4) near = Math.min(near, T.edge[(J * CH + j) * T.nx + I * CH + i]);
       const step = near < 1.5 ? 1 : 4, q = grid(step), w = q.w, cnt = w * w + q.ring.length;
-      const P = new Float32Array(cnt * 3), N = new Int8Array(cnt * 4), K = new Uint8Array(cnt * 4), W = new Float32Array(cnt * 2), ox = T.x0 + I * CH * c, oz = T.z0 + J * CH * c;
+      const P = new Float32Array(cnt * 3), N = new Int8Array(cnt * 4), K = new Uint8Array(cnt * 4), W = new Float32Array(cnt * 2), D = new Uint8Array(cnt * 2), ox = T.x0 + I * CH * c, oz = T.z0 + J * CH * c;
       const local = this.shade.filter((s) => s[0] > ox - 5 && s[0] < ox + 21 && s[1] > oz - 5 && s[1] < oz + 21);
       const put = (v, i, j, drop) => {
         const x = ox + i * step * c, z = oz + j * step * c, h = T.normal(x, z, n3), k = (J * CH + j * step) * T.nx + I * CH + i * step;
         P[v * 3] = x - ox; P[v * 3 + 1] = h - drop; P[v * 3 + 2] = z - oz; N[v * 4] = n3[0] * 127; N[v * 4 + 1] = n3[1] * 127; N[v * 4 + 2] = n3[2] * 127;
-        W[v * 2] = T.s[k] >= 0 ? T.lat[k] : 99; W[v * 2 + 1] = Math.max(0, T.s[k]);
+        W[v * 2] = T.s[k] >= 0 ? T.lat[k] : 99; W[v * 2 + 1] = Math.max(0, T.s[k]); D[v * 2] = wet[k * 2]; D[v * 2 + 1] = wet[k * 2 + 1];
         const grassy = this.colorAt(track, k, x, z, 1 - n3[1], col);
         let sh = 1; for (const s of local) { const d = Math.hypot(x - s[0], z - s[1]) / s[2]; if (d < 1) sh = Math.min(sh, 0.76 + 0.24 * smooth(0.55, 1, d)); }
         if (start >= 0 && T.s[k] >= 0 && Math.abs(T.s[k] - start) < 0.8 && T.edge[k] < -0.3) { const chk = (Math.floor(T.s[k] / 0.8 + 50) + Math.floor(T.lat[k] / 0.8 + 50)) & 1; col[0] = col[1] = col[2] = chk ? 0.75 : 0.04; }
@@ -126,7 +127,7 @@ export class Environment {
       };
       for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) put(j * w + i, i, j, 0);
       q.ring.forEach(([i, j], k) => put(w * w + k, i, j, 0.35));
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(K, 4, true)); g.setAttribute('track', new THREE.BufferAttribute(W, 2)); g.setIndex(q.lods[0]); g.computeBoundingSphere();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(K, 4, true)); g.setAttribute('track', new THREE.BufferAttribute(W, 2)); if (step === 1) g.setAttribute('wet', new THREE.BufferAttribute(D, 2, true)); g.setIndex(q.lods[0]); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.terrainMat); m.position.set(ox, 0, oz); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.group.add(m);
       if (step === 1) this.chunks.push({ m, g, lods: q.lods, x: ox + CH * c / 2, z: oz + CH * c / 2, r: 11, l: 0 });
       else (blocks[`${Math.floor(I / 3)},${Math.floor(J / 3)}`] ||= []).push(m);
@@ -278,9 +279,12 @@ export class Environment {
     g.position.set(x, y, z); g.rotation.y = h; this.group.add(g);
   }
 
+  /** 0 = dry, 1 = some mud, 2 = after rain */
+  setWet(level, q = this.q) { this.wet = level; setWater(this, level, q); }
   setQuality(q) {
     setSharpness(q);
     for (const m of [this.terrainMat, this.farMat]) if (m) { if (q) m.defines.FINE = 1; else delete m.defines.FINE; m.needsUpdate = true; }
+    if (this.track) this.setWet(this.wet ?? 1, q);
     this.q = q; const d = [0, 0.6, 1][q]; if (this.grassCells) for (const c of this.grassCells) { c.im.geometry.instanceCount = Math.floor(c.im.userData.n * d); c.im.visible = c.im.geometry.instanceCount > 0; }
     this.lodD = [[24, 60], [38, 90], [60, 130]][q]; this.grassD = [0, 65, 100][q];
     this.scene.fog.near = (this.now?.fog[1] ?? 90) * [0.67, 1, 1.2][q]; if (this.crowd) this.crowd.geometry.instanceCount = Math.floor(this.crowd.userData.n * [0.4, 0.75, 1][q]); this.detail = [0.6, 1, 1.5][q]; this.share = [0.45, 0.8, 1][q]; for (const v of [this.look, this.lookWide]) v?.p.setX(1e9);

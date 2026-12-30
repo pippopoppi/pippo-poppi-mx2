@@ -1,3 +1,4 @@
+import { soil } from './wetness.js';
 import { THREE } from './geo.js';
 import { MODELS, RIDERS } from './assets.js';
 import { BIKE as B, RIDER } from '../config.js';
@@ -18,6 +19,7 @@ export class RiderModel {
   constructor(env, id) {
     const who = RIDERS.find((r) => r.id === id), { sheet: map, relief: normalMap, scene } = MODELS[who.file], REST = Object.fromEntries(Object.entries(who.rest).map(([k, p]) => [k, ['neck', 'hips', 'head', 'mid'].includes(k) ? v(...p) : two(p)])), mat = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, map, normalMap, ...o });
     this.mats = { cloth: mat({ roughness: 0.85, envMapIntensity: 0.45 }), shell: mat({ roughness: 0.42, envMapIntensity: 0.7 }), lens: mat({ roughness: 0.08, metalness: 0.9, envMapIntensity: 1.3, map: null, normalMap: null }) };
+    soil(this.mats.cloth, 0.35, 1.25, true); soil(this.mats.shell, 0.35, 1.25, true);
     this.root = new THREE.Group(); const bones = {}; for (const n of BONES) this.root.add(bones[n] = new THREE.Bone());
     const pair = (n) => [bones[n + 'L'], bones[n + 'R']]; this.torso = bones.torso; this.pelvis = bones.pelvis; this.headB = bones.head; this.ua = pair('ua'); this.fa = pair('fa'); this.hand = pair('ha'); this.th = pair('th'); this.sh = pair('sh'); this.ft = pair('ft');
     this.J = Array.from({ length: 11 }, () => new THREE.Vector3());

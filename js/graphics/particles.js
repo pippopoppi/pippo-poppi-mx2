@@ -1,9 +1,10 @@
 import { THREE } from './geo.js';
 import { SURFACES } from '../config.js';
+import { wetAt } from './wetness.js';
 
 const COL = [[0.62, 0.44, 0.31], [0.70, 0.52, 0.38], [0.50, 0.52, 0.33], [0.86, 0.75, 0.56]];
 
-const SPRAY = [0.92, 0.96, 0.97];
+const SPRAY = [0.92, 0.96, 0.97], MURK = [0.60, 0.50, 0.40], CLAY = [0.36, 0.25, 0.17], wet = [0, 0];
 /** One pooled point cloud for dust and clods, plus a ring buffer of tyre marks. No allocation while riding. */
 export class Particles {
   constructor(scene, n = 420) {
@@ -31,18 +32,19 @@ export class Particles {
     const r = Math.random; this.acc += dt;
     for (const [w, idx] of [[bike.rear, 1], [bike.front, 0]]) {
       if (!w.contact) { this.last[idx] = null; continue; }
-      const sea = bike.terrain.sea; if (sea !== undefined && w.point[1] < sea + 0.02 && bike.speed > 1.5) {      // spray instead of dust
+      let sea = bike.terrain.sea; wetAt(bike.terrain, w.point[0], w.point[2], wet); const pool = wet[1] > 0.4, SPRAY_ = pool ? MURK : SPRAY; if (pool) sea = w.point[1];
+      if (sea !== undefined && w.point[1] < sea + 0.02 && bike.speed > 1.5) {      // spray instead of dust
         const p = w.point, v = Math.min(1, bike.speed / 14); let n = v * v * 230 * dt * (idx ? 1 : 0.7); n = Math.floor(n) + (r() < n % 1 ? 1 : 0);
-        for (let k = 0; k < n; k++) { const sd = r() < 0.5 ? -1 : 1, out = (1.2 + r() * 2.6) * v; this.spawn(1, p[0], sea + 0.05, p[2], bike.vel[0] * (0.3 + r() * 0.4) + w.sv[0] * sd * out, (1.2 + r() * 3.4) * v, bike.vel[2] * (0.3 + r() * 0.4) + w.sv[2] * sd * out, 0.7, 0.012 + r() * r() * 0.035, 0, SPRAY, 0.9); if (k % 3 === 0) this.spawn(0, p[0], sea + 0.15, p[2], bike.vel[0] * 0.35 + w.sv[0] * sd * out * 0.6, 1.2 * v, bike.vel[2] * 0.35 + w.sv[2] * sd * out * 0.6, 0.6, 0.3, 1.1, SPRAY, 1); }
+        for (let k = 0; k < n; k++) { const sd = r() < 0.5 ? -1 : 1, out = (1.2 + r() * 2.6) * v; this.spawn(1, p[0], sea + 0.05, p[2], bike.vel[0] * (0.3 + r() * 0.4) + w.sv[0] * sd * out, (1.2 + r() * 3.4) * v, bike.vel[2] * (0.3 + r() * 0.4) + w.sv[2] * sd * out, 0.7, 0.012 + r() * r() * 0.035, 0, SPRAY_, 0.9); if (k % 3 === 0) this.spawn(0, p[0], sea + 0.15, p[2], bike.vel[0] * 0.35 + w.sv[0] * sd * out * 0.6, 1.2 * v, bike.vel[2] * 0.35 + w.sv[2] * sd * out * 0.6, 0.6, pool ? 0.15 : 0.3, pool ? 0.6 : 1.1, SPRAY_, 1); }
         this.last[idx] = null; continue;
       }
-      const S = SURFACES[w.surf], c = COL[w.surf], slip = w.slipV, p = w.point, load = Math.min(1.5, w.N / 900);
-      const rate = (idx ? 1 : 0.35) * S.dust * load * (Math.min(1, bike.speed / 14) * 14 + Math.min(1, slip / 5) * 46);
+      const S = SURFACES[w.surf], c = COL[w.surf], clod = wet[0] > 0.3 ? CLAY : c, slip = w.slipV, p = w.point, load = Math.min(1.5, w.N / 900);
+      const rate = (idx ? 1 : 0.35) * S.dust * (1 - wet[0]) * load * (Math.min(1, bike.speed / 14) * 14 + Math.min(1, slip / 5) * 46);
       let n = rate * dt; n = Math.floor(n) + (r() < n % 1 ? 1 : 0);
       for (let k = 0; k < n; k++) this.spawn(0, p[0] + (r() - 0.5) * 0.25, p[1] + 0.05, p[2] + (r() - 0.5) * 0.25, bike.vel[0] * 0.12 - w.t[0] * slip * 0.25 + (r() - 0.5), 0.5 + r() * 0.8, bike.vel[2] * 0.12 - w.t[2] * slip * 0.25 + (r() - 0.5), 0.7 + r() * 0.9, 0.35, 1.5, c, 1.15);
       if (idx && w.kappa > 0.12 && slip > 1.5) {             // clods thrown by the knobs, speed of the tread
-        let m = Math.min(1, slip / 6) * 60 * load * dt; m = Math.floor(m) + (r() < m % 1 ? 1 : 0); const sp = Math.min(13, w.spin * 0.33) * 0.7;
-        for (let k = 0; k < m; k++) { const up = 0.25 + r() * 0.6; this.spawn(1, p[0], p[1] + 0.06, p[2], bike.vel[0] - w.t[0] * sp * (1.2 - up) + (r() - 0.5) * 1.5, bike.vel[1] * 0.3 + sp * up * 0.75, bike.vel[2] - w.t[2] * sp * (1.2 - up) + (r() - 0.5) * 1.5, 0.9, 0.035 + r() * 0.05, 0, c, 0.55); }
+        let m = Math.min(1, slip / 6) * (60 + 60 * wet[0]) * load * dt; m = Math.floor(m) + (r() < m % 1 ? 1 : 0); const sp = Math.min(13, w.spin * 0.33) * 0.7;
+        for (let k = 0; k < m; k++) { const up = 0.25 + r() * 0.6; this.spawn(1, p[0], p[1] + 0.06, p[2], bike.vel[0] - w.t[0] * sp * (1.2 - up) + (r() - 0.5) * 1.5, bike.vel[1] * 0.3 + sp * up * 0.75, bike.vel[2] - w.t[2] * sp * (1.2 - up) + (r() - 0.5) * 1.5, 0.9, 0.035 + r() * 0.05, 0, clod, 0.55); }
       }
       this.mark(idx, w, bike);
     }

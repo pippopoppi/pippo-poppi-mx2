@@ -5,7 +5,7 @@ import { buildCenterline } from './track/trackGenerator.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'pippo-poppi-mx2';
 export const DEFAULTS = {
-  help: 'normal', autoGas: false, flips: false, quality: 1, shadows: true, marks: true, meter: false, camera: 0, fov: 62, camHeight: 1, stabilise: 0.55,
+  help: 'normal', autoGas: false, flips: false, quality: 1, shadows: true, marks: true, wet: 1, dirt: true, meter: false, camera: 0, fov: 62, camHeight: 1, stabilise: 0.55,
   volume: 0.8, muted: false, size: 100, steerSens: 1, deadZone: 0.06, touchLean: false, swap: false, opacity: 0.55, autoQuality: true, seen: false,
   bike: 'red', rider: 'pro', kit: 2, track: 'circuit', bests: {},   // bests: track id -> { t, splits, v = version of the track it was ridden on }
 };
@@ -24,7 +24,7 @@ export const fmt = (t) => (t === null || t === undefined ? '--:--.--' : `${Math.
 const FIELDS = {
   Riding: [['help', 'Riding help', 'choice', [['easy', 'Easy'], ['normal', 'Normal'], ['pro', 'Pro']]], ['autoGas', 'Automatic gas', 'bool'], ['flips', 'Flips (push the steering thumb up or down in a big jump)', 'bool']],
   Controls: [['steerSens', 'Steering sensitivity', 'range', 0.6, 1.5, 0.05], ['size', 'Button size (%)', 'range', 80, 130, 5], ['opacity', 'Button opacity', 'range', 0.2, 1, 0.05], ['touchLean', 'Lean with the steering thumb', 'bool'], ['swap', 'Swap left and right', 'bool']],
-  View: [['camera', 'Camera', 'choice', [[0, 'Chase'], [1, 'Close'], [2, 'First person']]], ['fov', 'Field of view', 'range', 50, 85, 1], ['camHeight', 'Camera height', 'range', 0.6, 1.6, 0.05], ['stabilise', 'First-person horizon', 'range', 0, 1, 0.05], ['quality', 'Graphics', 'choice', [[0, 'Low'], [1, 'Medium'], [2, 'High']]], ['autoQuality', 'Adapt resolution', 'bool'], ['shadows', 'Shadows', 'bool'], ['marks', 'Tyre marks', 'bool'], ['meter', 'Performance display while riding (F3)', 'bool']],
+  View: [['camera', 'Camera', 'choice', [[0, 'Chase'], [1, 'Close'], [2, 'First person']]], ['fov', 'Field of view', 'range', 50, 85, 1], ['camHeight', 'Camera height', 'range', 0.6, 1.6, 0.05], ['stabilise', 'First-person horizon', 'range', 0, 1, 0.05], ['quality', 'Graphics', 'choice', [[0, 'Low'], [1, 'Medium'], [2, 'High']]], ['autoQuality', 'Adapt resolution', 'bool'], ['shadows', 'Shadows', 'bool'], ['marks', 'Tyre marks', 'bool'], ['wet', 'Mud and puddles', 'choice', [[0, 'Off'], [1, 'Some'], [2, 'After rain']]], ['dirt', 'Bike and rider get dirty', 'bool'], ['meter', 'Performance display while riding (F3)', 'bool']],
   Sound: [['volume', 'Volume', 'range', 0, 1, 0.05], ['muted', 'Mute', 'bool']],
 };
 

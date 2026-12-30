@@ -27,6 +27,8 @@ The handling model is adapted from [Riding Dirty](https://github.com/willtran87/
 
 **Shadows:** the bike and rider have a small, sharp shadow map that follows them. Everything that stands still (hills, jumps, trees, rocks, fences) is drawn into one large shadow map when the track loads (`js/graphics/sunlight.js`), so it costs little while riding. Settings > View > Shadows turns both off.
 
+**Mud and puddles** (`js/graphics/wetness.js`): water stands where the track is level or lies low. Settings > View > Mud and puddles: Off, Some (each track has its own amount, `mud` in the track data) or After rain. Bike and rider get dirty from mud, puddles, dust and crashes; the sea washes them, and a restart cleans them. This only changes the look: grip stays the same, so lap times stay comparable. The numbers are `WET` and `DIRT` in `js/config.js`.
+
 **Performance:** Settings > View > Performance display (or F3) shows frames per second, time per frame, graphics time where the browser can measure it, draw calls and triangles while riding. The game aims for 16.7 ms per frame. Rocks and props have three levels of detail (`js/graphics/thicket.js`).
 
 ## Run and test
