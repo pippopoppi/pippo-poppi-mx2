@@ -40,9 +40,10 @@ export function dressGround(m, { ground = 'dirt', soft = 0, turf = 'grass', rock
   const G = GROUND; G.uSoft.value = soft; G.tD.value = TEX[ground] || TEX.dirt; G.tDN.value = TEX[ground + 'N'] || TEX.dirtN; G.tG.value = TEX[turf] || TEX.grass; G.tGN.value = TEX[turf + 'N'] || TEX.grassN; G.tR.value = TEX.rock; G.tRN.value = TEX.rockN; G.uRock.value.set(rock); G.uSnow.value = snow;
   for (const [k, on] of [['ROCK', ['mountain', 'beach', 'canyon'].includes(theme) && TEX.rock], ['SHORE', theme === 'beach'], ['STRATA', theme === 'canyon']]) if (!!m.defines[k] !== !!on) { if (on) m.defines[k] = 1; else delete m.defines[k]; m.needsUpdate = true; }
 }
-export function groundMaterial() {
+/** far = true: the same colours without the small relief and ruts nobody can see beyond 90 m. The near one fades them out before that distance. */
+export function groundMaterial(far = false) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  m.defines = { FINE: 1 };
+  m.defines = far ? { FINE: 1, FAR: 1 } : { FINE: 1 };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, GROUND);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 track; varying highp vec2 vXZ, vTr; varying highp vec3 vWN; varying highp float vY;')
@@ -61,16 +62,21 @@ export function groundMaterial() {
       diffuseColor.rgb *= vColor.rgb * pow(tx, vec3(1.45));
       // worn track: long scrapes along the riding direction and wandering tyre ruts. vTr = (sideways, along) in metres
       float onT = (1.0 - gGrass) * (1.0 - smoothstep(4.2, 6.2, abs(vTr.x)));
+      #ifdef FAR
+        diffuseColor.rgb *= 1.0 - 0.02 * onT;
+      #else
+      float nearby = 1.0 - smoothstep(48.0, 84.0, length(vViewPosition));
       if (onT > 0.01) {
         float sc = texture2D(tD, vec2(vTr.x * 0.33, vTr.y * 0.045)).g + texture2D(tD, vec2(vTr.x * 0.83 + 0.4, vTr.y * 0.090)).g - 0.92, rut = 0.0, edge = 0.0;
         #ifdef FINE
-        for (int k = 0; k < 5; k++) {
+        if (nearby > 0.0) for (int k = 0; k < 5; k++) {
           float f = float(k), c = (f - 2.0) * 0.95 + 0.85 * sin(vTr.y * (0.031 + 0.007 * f) + f * 2.1) + 0.25 * sin(vTr.y * 0.13 + f), d = abs(vTr.x - c), w = 0.5 + 0.5 * sin(vTr.y * 0.045 * (1.0 + 0.3 * f) + f * 1.7);
           rut = max(rut, w * (1.0 - smoothstep(0.05, 0.12, d)) * (0.72 + 0.28 * step(0.45, fract(vTr.y * 7.0 + 0.5 * step(0.0, vTr.x - c))))); edge = max(edge, w * smoothstep(0.09, 0.14, d) * (1.0 - smoothstep(0.14, 0.26, d)));
         }
         #endif
-        diffuseColor.rgb *= 1.0 + onT * (sc * 0.55 - 0.40 * rut + 0.20 * edge);
+        diffuseColor.rgb *= 1.0 + onT * mix(-0.02, sc * 0.55 - 0.40 * rut + 0.20 * edge, nearby);
       }
+      #endif
       #ifdef ROCK
         vec3 wn = normalize(vWN), an = abs(wn); float off = smoothstep(4.5, 7.5, abs(vTr.x));
         rUV = (an.y > 0.86 ? vXZ : vec2(an.x > an.z ? vXZ.y : vXZ.x, vY)) * 0.13;
@@ -87,11 +93,11 @@ export function groundMaterial() {
         float wet = 1.0 - smoothstep(0.10, 0.75, vY + (dA.g - 0.46) * 0.5); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.49, 0.50), wet);
       #endif`)
       .replace('#include <normal_fragment_maps>', `
-      #ifdef FINE
+      #if defined(FINE) && !defined(FAR)
         vec2 nD = texture2D(tDN, vXZ * 0.42).xy * 2.0 - 1.0, nG = texture2D(tGN, vXZ * 0.36).xy * 2.0 - 1.0;
-        vec2 nn = mix(nD * (0.75 - 0.5 * uSoft), nG * 0.6, gGrass);
+        vec2 nn = mix(nD * (0.75 - 0.5 * uSoft), nG * 0.6, gGrass) * nearby;
         #ifdef ROCK
-          nn = mix(nn, (texture2D(tRN, rUV).xy * 2.0 - 1.0) * 1.1, gRock) * (1.0 - 0.8 * gSnow);
+          nn = mix(nn, (texture2D(tRN, rUV).xy * 2.0 - 1.0) * 1.1 * nearby, gRock) * (1.0 - 0.8 * gSnow);
         #endif
         normal = normalize(normal + (viewMatrix * vec4(nn.x, 0.0, nn.y, 0.0)).xyz);
       #endif`);
@@ -146,8 +152,9 @@ export const BIKES = [
   { id: 'orange', file: 'bike-orange', name: 'Orange 450', blurb: 'Enduro, with headlight and hand guards', spring: 0xe8e8e8, grip: [-0.045, 1.068, 0.380] },
   { id: 'white', file: 'bike-white', name: 'Husqvarna 450', blurb: 'Enduro, white and yellow', spring: 0xf2f2f2, grip: [-0.045, 1.068, 0.380] },
 ];
-/** The riders to choose from. Joints: where they are in the model as it was made (standing, arms out); right side, the left is its mirror image. */
+/** The riders to choose from. Joints: where they are in the model as it was made (standing, arms out); right side, the left is its mirror image. own: keeps the lengths of his own arms, legs and back. */
 export const RIDERS = [
+  { id: 'pro', file: 'rider-pro', name: 'Pro rider', blurb: 'Scanned person in team kit', own: true, rest: { hips: [0, 0.9302, 0], mid: [0, 1.1712, 0], neck: [0, 1.5014, 0], head: [0.0096, 1.6128, 0], clav: [0, 1.4621, 0.0298], shoulder: [0, 1.439, 0.1613], elbow: [0, 1.2259, 0.3744], wrist: [0.095, 1.0819, 0.5184], knuckle: [0.1411, 1.0301, 0.5856], hip: [0, 0.9302, 0.0876], knee: [0.011, 0.5276, 0.0876], ankle: [-0.0192, 0.1238, 0.0901] } },
   { id: 'mx', file: 'rider-mx', name: 'Motocross gear', blurb: 'Jersey and chest guard', rest: { neck: [-0.045, 1.520, 0], hips: [0, 0.985, 0], head: [0, 1.715, 0], shoulder: [-0.045, 1.440, 0.185], elbow: [-0.045, 1.185, 0.285], wrist: [0, 0.985, 0.345], knuckle: [0.029, 0.906, 0.392], hip: [0, 0.950, 0.095], knee: [0.005, 0.565, 0.150], ankle: [-0.03, 0.125, 0.168] } },
   { id: 'racer', file: 'rider', name: 'Leather jacket', blurb: 'Red and black racer', rest: { neck: [-0.033, 1.523, 0], hips: [0.01, 1.019, 0], head: [0.022, 1.715, 0], shoulder: [-0.038, 1.503, 0.166], elbow: [-0.06, 1.258, 0.31], wrist: [0.031, 1.069, 0.45], knuckle: [0.06, 0.990, 0.497], hip: [0.007, 1.024, 0.095], knee: [0.001, 0.567, 0.125], ankle: [-0.042, 0.126, 0.152] } },
 ];

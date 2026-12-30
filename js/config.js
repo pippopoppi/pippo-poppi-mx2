@@ -12,6 +12,7 @@ export const RIDER = { seated: [0.60, 1.10], standing: [0.64, 1.33] };
 export const SURFACES = [
   { name: 'Compact dirt', dust: 0.7 }, { name: 'Loose dirt', dust: 1.0 }, { name: 'Grass', dust: 0.25 }, { name: 'Sand', dust: 1.2 },
 ];
-/** assist: 0 = you do everything, 1 = strong help lining up landings, following the track and holding wheelies. */
-export const HELP = { easy: { assist: 1.0 }, normal: { assist: 0.55 }, pro: { assist: 0.12 } };
-export const CRASH = { respawnDelay: 1.7 };
+/** assist: 0 = you do everything, 1 = strong help lining up landings, following the track and holding wheelies.
+ *  nerve: how big a mistake the rider can save. 1 = normal; more saves more. */
+export const HELP = { easy: { assist: 1.0, nerve: 1.6 }, normal: { assist: 0.55, nerve: 1.0 }, pro: { assist: 0.12, nerve: 0.85 } };
+export const CRASH = { respawnDelay: 2.1 };

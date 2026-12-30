@@ -151,7 +151,7 @@ export const RHYTHM = {
 
 // From an alpine meadow to a rocky summit and back: steep pitches with shelves between them, stones, ledges, and a leap over a ravine.
 export const MOUNTAIN = {
-  id: 'mountain', name: 'Eagle Peak', blurb: 'Long and hard: up to the snow, two ravines, steep hairpins down', version: 2, theme: 'mountain',
+  id: 'mountain', name: 'Eagle Peak', blurb: 'Long and hard: up to the snow, two ravines, steep hairpins down', version: 3, theme: 'mountain',
   bounds: [-206, -206, 216, 230], cell: 0.4,
   points: [
     [-34, 171, 0.2, 13], [-10, 172, 0, 13], [30, 172, 0.2, 13], [66, 171, 0.8, 12], [100, 170, 2.4, 11], [128, 162, 4.6, 11],
@@ -176,8 +176,7 @@ export const MOUNTAIN = {
     { type: 'double', at: [96, -26.4], h: 1.5, up: 8.5, gap: 9.5, h2: 0.7, down: 9, label: 'The ravine' },
     { type: 'whoops', at: [28, -90], h: 0.36, len: 3.8, n: 8 },
     { type: 'double', at: [46, -147], h: 2.0, up: 9.5, gap: 13, h2: 0.8, down: 10, label: 'Summit gap' },
-    { type: 'single', at: [-10, -148.4], h: 1.2, up: 9, down: 8, label: 'Over the edge' },
-    { type: 'single', at: [-56, -154], h: 1.0, up: 7, down: 9 },
+    { type: 'single', at: [-10, -148.4], h: 1.0, up: 9, down: 8, label: 'Over the edge' },
     { type: 'table', at: [-70, -65.5], h: 1.2, up: 7, top: 4, down: 9, label: 'The shelf' },
     { type: 'rollers', at: [-108, -28], h: 0.55, len: 8, n: 4 },
     { type: 'single', at: [-68, 14.5], h: 1.1, up: 7, down: 9 },

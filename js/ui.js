@@ -5,13 +5,14 @@ import { buildCenterline } from './track/trackGenerator.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'pippo-poppi-mx2';
 export const DEFAULTS = {
-  help: 'normal', autoGas: false, flips: false, quality: 1, shadows: true, marks: true, camera: 0, fov: 62, camHeight: 1, stabilise: 0.55,
+  help: 'normal', autoGas: false, flips: false, quality: 1, shadows: true, marks: true, meter: false, camera: 0, fov: 62, camHeight: 1, stabilise: 0.55,
   volume: 0.8, muted: false, size: 100, steerSens: 1, deadZone: 0.06, touchLean: false, swap: false, opacity: 0.55, autoQuality: true, seen: false,
-  bike: 'red', rider: 'mx', track: 'circuit', bests: {},   // bests: track id -> { t, splits, v = version of the track it was ridden on }
+  bike: 'red', rider: 'pro', kit: 2, track: 'circuit', bests: {},   // bests: track id -> { t, splits, v = version of the track it was ridden on }
 };
 export function loadSettings() {
   let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { /* private mode */ } const out = { ...DEFAULTS, bests: {} }; for (const k in DEFAULTS) if (k !== 'bests' && k in s && typeof s[k] === typeof DEFAULTS[k]) out[k] = s[k];
   for (const { id, version = 1 } of CIRCUITS) { const b = s.bests?.[id]; if (b && b.t > 0 && (b.v || 1) === version) out.bests[id] = { t: b.t, v: version, splits: Array.isArray(b.splits) ? b.splits : [] }; }
+  if (s.kit !== DEFAULTS.kit) { out.rider = DEFAULTS.rider; out.kit = DEFAULTS.kit; }      // show a newly made rider once; after that the player's choice counts
   if (!out.bests.circuit && s.best > 0) out.bests.circuit = { t: s.best, splits: s.bestSplits || [] };   // saved before there were several tracks
   if (!BIKES.some((b) => b.id === out.bike)) out.bike = DEFAULTS.bike; if (!RIDERS.some((r) => r.id === out.rider)) out.rider = DEFAULTS.rider; if (!CIRCUITS.some((c) => c.id === out.track)) out.track = DEFAULTS.track;
   return out;
@@ -23,7 +24,7 @@ export const fmt = (t) => (t === null || t === undefined ? '--:--.--' : `${Math.
 const FIELDS = {
   Riding: [['help', 'Riding help', 'choice', [['easy', 'Easy'], ['normal', 'Normal'], ['pro', 'Pro']]], ['autoGas', 'Automatic gas', 'bool'], ['flips', 'Flips (push the steering thumb up or down in a big jump)', 'bool']],
   Controls: [['steerSens', 'Steering sensitivity', 'range', 0.6, 1.5, 0.05], ['size', 'Button size (%)', 'range', 80, 130, 5], ['opacity', 'Button opacity', 'range', 0.2, 1, 0.05], ['touchLean', 'Lean with the steering thumb', 'bool'], ['swap', 'Swap left and right', 'bool']],
-  View: [['camera', 'Camera', 'choice', [[0, 'Chase'], [1, 'Close'], [2, 'First person']]], ['fov', 'Field of view', 'range', 50, 85, 1], ['camHeight', 'Camera height', 'range', 0.6, 1.6, 0.05], ['stabilise', 'First-person horizon', 'range', 0, 1, 0.05], ['quality', 'Graphics', 'choice', [[0, 'Low'], [1, 'Medium'], [2, 'High']]], ['autoQuality', 'Adapt resolution', 'bool'], ['shadows', 'Shadows', 'bool'], ['marks', 'Tyre marks', 'bool']],
+  View: [['camera', 'Camera', 'choice', [[0, 'Chase'], [1, 'Close'], [2, 'First person']]], ['fov', 'Field of view', 'range', 50, 85, 1], ['camHeight', 'Camera height', 'range', 0.6, 1.6, 0.05], ['stabilise', 'First-person horizon', 'range', 0, 1, 0.05], ['quality', 'Graphics', 'choice', [[0, 'Low'], [1, 'Medium'], [2, 'High']]], ['autoQuality', 'Adapt resolution', 'bool'], ['shadows', 'Shadows', 'bool'], ['marks', 'Tyre marks', 'bool'], ['meter', 'Performance display while riding (F3)', 'bool']],
   Sound: [['volume', 'Volume', 'range', 0, 1, 0.05], ['muted', 'Mute', 'bool']],
 };
 

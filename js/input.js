@@ -40,10 +40,10 @@ export class Input {
   release() { this.center(); this.fingers.clear(); this.applyPedals(); this.keys = {}; Object.assign(this.k, { steer: 0, lean: 0, thr: 0, brk: 0 }); }
 
   keyboard() {
-    const once = { KeyV: 'camera', KeyR: 'reset', KeyP: 'pause', Escape: 'pause', KeyM: 'mute' };
+    const once = { KeyV: 'camera', KeyR: 'reset', KeyP: 'pause', Escape: 'pause', KeyM: 'mute', F3: 'meter' };
     addEventListener('keydown', (e) => {
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName) && !this.enabled) return;
-      if (/^(Arrow|Space)/.test(e.code) && this.enabled) e.preventDefault();
+      if ((/^(Arrow|Space)/.test(e.code) && this.enabled) || e.code === 'F3') e.preventDefault();
       if (!e.repeat && once[e.code] && !e.ctrlKey && !e.metaKey) this.fire(once[e.code]); this.keys[e.code] = true;
     });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; }); addEventListener('blur', () => this.release());

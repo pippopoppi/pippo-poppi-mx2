@@ -1,6 +1,7 @@
 import { THREE, Builder, rod, box, at } from './geo.js';
 import { noise, offshore } from '../track/trackGenerator.js';
 import { SCENERY, TEX } from './assets.js';
+import { Thicket } from './thicket.js';
 
 /** Rocks, trunks, water and beach things for the natural tracks. Everything is placed from the track data, always the same way. */
 const rand = (s) => () => ((s = Math.imul(s, 48271) % 2147483647) + 2147483647) % 2147483647 / 2147483647;
@@ -52,11 +53,11 @@ export function dress(env, track) {
   }
   if (theme === 'beach') beach(env, track, { add, scatter, off, edge, r });
   // one draw per kind of thing
-  const mat = new THREE.MeshLambertMaterial({ map: TEX.scenery, normalMap: TEX.sceneryN, alphaTest: 0 }), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), hue = def.look.stone || [1, 1, 1];
+  const mat = new THREE.MeshLambertMaterial({ map: TEX.scenery, normalMap: TEX.sceneryN, alphaTest: 0 }), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), hue = def.look.stone || [1, 1, 1];
   for (const [name, list] of Object.entries(put)) {
-    if (!SCENERY[name]) continue; const im = new THREE.InstancedMesh(SCENERY[name], mat, list.length), rock = /rock|boulder|face/.test(name);
-    list.forEach((o, i) => { m.compose(p.set(o.x, o.y, o.z), q.setFromEuler(e.set(o.tilt, o.yaw, o.roll, 'YXZ')), s.set(o.s, o.sy, o.sz)); im.setMatrixAt(i, m); const v = rock ? 0.95 + 0.35 * o.tint : name === 'ship' ? 2.1 : 1.15; im.setColorAt(i, c.setRGB(v * (rock ? hue[0] : 1), v * (rock ? 1.02 * hue[1] : 1), v * (rock ? 1.06 * hue[2] : 1))); });
-    im.computeBoundingSphere(); env.group.add(im);
+    if (!SCENERY[name]) continue; const rock = /rock|boulder|face/.test(name);
+    const t = new Thicket([SCENERY[name], SCENERY[name + '_1'], SCENERY[name + '_2']], mat, list.length, (i, m, c) => { const o = list[i]; m.compose(p.set(o.x, o.y, o.z), q.setFromEuler(e.set(o.tilt, o.yaw, o.roll, 'YXZ')), s.set(o.s, o.sy, o.sz)); const v = rock ? 0.95 + 0.35 * o.tint : name === 'ship' ? 2.1 : 1.15; c.setRGB(v * (rock ? hue[0] : 1), v * (rock ? 1.02 * hue[1] : 1), v * (rock ? 1.06 * hue[2] : 1)); });
+    env.thickets.push(t); env.group.add(...t.meshes);
   }
 }
 

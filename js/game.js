@@ -4,6 +4,7 @@ import { World } from './physics/world.js';
 import { Colliders } from './physics/bike.js';
 import { buildCircuit, buildTraining } from './track/trackGenerator.js';
 import { CIRCUITS, TRAINING } from './track/trackDefinition.js';
+import { Meter } from './graphics/meter.js';
 import { Environment, SUN } from './graphics/environment.js';
 import { loadBike, loadRider, loadTheme } from './graphics/assets.js';
 import { MotorcycleModel } from './graphics/motorcycleModel.js';
@@ -31,8 +32,9 @@ export class Game {
     this.particles = new Particles(this.scene); this.rig = new CameraRig(this.camera); this.audio = new Audio();
     this.blob = this.makeBlob(); this.scene.add(this.blob); const sh = this.env.sun.shadow; sh.camera.left = sh.camera.bottom = -3.4; sh.camera.right = sh.camera.top = 3.4; sh.camera.near = 5; sh.camera.far = 60; sh.bias = -0.0006; sh.normalBias = 0.015;
     this.input = new Input(this.settings); this.ui = new UI(this.settings, (k) => this.apply(k)); this.bindings();
+    this.meter = new Meter(r);
     this.fps = 60; this.res = 1; this.slowT = 0; this.fastT = 0; this.shadowDist = 0;
-    this.select(this.settings.track); for (const k of ['quality', 'camera', 'volume', 'marks']) this.apply(k);
+    this.select(this.settings.track); for (const k of ['quality', 'camera', 'volume', 'marks', 'meter']) this.apply(k);
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); this.resize();
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'play') this.pause(); this.audio.suspend(); } else { this.lastT = 0; if (this.audio.ctx) this.audio.resume(); } });
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (this.state === 'play') this.pause(); }); canvas.addEventListener('webglcontextrestored', () => this.select(this.track.id, true));
@@ -50,15 +52,16 @@ export class Game {
     const on = (id, f) => $(id).addEventListener('click', f), I = this.input;
     on('btnRide', () => this.start(this.settings.track)); on('btnTraining', () => this.start('training')); on('btnSettings', () => this.openSettings('menu')); on('btnResume', () => this.resume()); on('btnRestart', () => { this.toStart(); this.resume(); }); on('btnSettings2', () => this.openSettings('pause')); on('btnMenu', () => this.menu()); on('btnHome', () => this.menu()); on('btnBack', () => this.closeSettings());
     on('btnMute', () => { this.settings.muted = !this.settings.muted; saveSettings(this.settings); this.apply('muted'); this.ui.refresh(); });
-    on('btnReset2', () => { const { bike, rider, track, bests } = this.settings; Object.assign(this.settings, DEFAULTS, { bike, rider, track, bests, seen: true }); saveSettings(this.settings); this.ui.refresh(); this.ui.layout(); for (const k of ['help', 'quality', 'camera', 'volume', 'marks']) this.apply(k); });
+    on('btnReset2', () => { const { bike, rider, track, bests } = this.settings; Object.assign(this.settings, DEFAULTS, { bike, rider, track, bests, seen: true }); saveSettings(this.settings); this.ui.refresh(); this.ui.layout(); for (const k of ['help', 'quality', 'camera', 'volume', 'marks', 'meter']) this.apply(k); });
     document.addEventListener('pointerdown', (e) => { if (this.state === 'play' && this.world.bike.crashed && this.world.t.crash > 0.5 && !e.target.closest('#top')) this.respawn(); });
     I.bind('reset', () => { if (this.state === 'play') this.respawn(); });
     I.bind('camera', () => { if (this.state !== 'play') return; this.rig.next(); this.settings.camera = this.rig.mode; saveSettings(this.settings); this.ui.refresh(); this.ui.delta(CAMERAS[this.rig.mode], null); });
-    I.bind('pause', () => (this.state === 'play' ? this.pause() : this.state === 'pause' ? this.resume() : this.state === 'settings' ? this.closeSettings() : 0)); I.bind('mute', () => $('btnMute').click());
+    I.bind('pause', () => (this.state === 'play' ? this.pause() : this.state === 'pause' ? this.resume() : this.state === 'settings' ? this.closeSettings() : 0)); I.bind('mute', () => $('btnMute').click()); I.bind('meter', () => { this.settings.meter = !this.settings.meter; saveSettings(this.settings); this.apply('meter'); this.ui.refresh(); });
   }
   apply(k) {
     const s = this.settings; if (this.world && (k === 'help' || k === 'flips')) { this.world.setHelp(s.help, s.flips); $('assistTag').textContent = { easy: 'Easy', normal: 'Normal', pro: 'Pro' }[s.help]; }
     if (k === 'quality' || k === 'shadows') { this.env.setQuality(s.quality); this.particles.limit = [140, 280, 420][s.quality]; const on = s.shadows && s.quality > 0; this.renderer.shadowMap.enabled = on; this.env.sun.castShadow = on; const z = s.quality === 2 ? 2048 : 1024, sh = this.env.sun.shadow; if (sh.mapSize.x !== z) { sh.mapSize.set(z, z); sh.map?.dispose(); sh.map = null; } this.blob.visible = !on; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); this.res = 1; this.resize(); }
+    if (k === 'meter') this.meter.show(s.meter);
     if (k === 'bike') this.wear(s.bike); if (k === 'rider') this.dressUp(s.rider); if (k === 'track') this.visit(s.track); if (k === 'camera') { this.rig.mode = s.camera; this.rig.snap = true; } if (k === 'volume' || k === 'muted') { this.audio.volume = s.volume; this.audio.muted = s.muted; $('btnMute').textContent = s.muted ? 'Sound off' : 'Sound on'; } if (k === 'marks') { this.particles.enableMarks = s.marks; this.particles.clear(); }
   }
   resize() { const w = innerWidth, h = innerHeight, cap = [1.25, 2, 2.5][this.settings.quality]; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, cap) * this.res); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.particles.mat.uniforms.h.value = h * this.renderer.getPixelRatio(); }
@@ -140,7 +143,7 @@ export class Game {
   // ------------------------------------------------------------------ frame
   frame(t) {
     requestAnimationFrame(this.frame); const now = t / 1000, raw = this.lastT ? now - this.lastT : 1 / 60; this.lastT = now; const dt = Math.min(0.1, Math.max(0, raw)); if (raw > 0) this.fps += (1 / Math.max(raw, 1e-3) - this.fps) * 0.05;
-    this.tick(dt); if (this.state === 'play') this.adapt(raw);
+    this.meter.begin(); this.tick(dt); this.meter.end(raw, ['Low', 'Medium', 'High'][this.settings.quality], this.state === 'play'); if (this.state === 'play') this.adapt(raw);
   }
   tick(dt) {
     const w = this.world, b = w.bike, play = this.state === 'play', sdt = play ? dt : 0;
@@ -149,11 +152,11 @@ export class Game {
     this.draw(dt, sdt); this.audio.update(b, play); if (play) this.ui.hud(b, this);
   }
   draw(dt, sdt) {
-    const w = this.world, s = w.view, b = w.bike, T = this.track.terrain; this.bikeModel.update(s); if (w.ragdoll.active) this.rider.ragdoll(s); else this.rider.pose(s, this.bikeModel);
+    const w = this.world, s = w.view, b = w.bike, T = this.track.terrain; this.bikeModel.update(s); if (w.ragdoll.active) this.rider.ragdoll(s, dt); else this.rider.pose(s, this.bikeModel);
     if (this.state !== 'menu') this.rig.update(this.state === 'play' ? dt : 0, w, this.rider, T, { fov: this.settings.fov, height: this.settings.camHeight, stabilise: this.settings.stabilise });
-    this.particles.update(sdt, T); this.env.update(this.camera.position, dt); const L = this.env.sun; L.target.position.set(s[0], s[1] - 0.3, s[2]); L.position.copy(L.target.position).addScaledVector(SUN, 30);
+    this.particles.update(sdt, T); this.env.update(this.camera, dt); const L = this.env.sun; L.target.position.set(s[0], s[1] - 0.3, s[2]); L.position.copy(L.target.position).addScaledVector(SUN, 30);
     if (this.blob.visible) { const h = T.height(s[0], s[2]), k = Math.max(0.25, 1 - (s[1] - h - 0.6) * 0.22), n = this._n ||= [0, 1, 0]; T.normal(s[0], s[2], n); this.blob.position.set(s[0], h + 0.03, s[2]); this.blob.quaternion.setFromUnitVectors(this._u ||= new THREE.Vector3(0, 1, 0), (this._v ||= new THREE.Vector3()).set(...n)); this.blob.rotateY(b.heading); this.blob.material.opacity = k; }
-    this.renderer.render(this.scene, this.camera);
+    this.meter.draw(() => this.renderer.render(this.scene, this.camera));
   }
   orbit(dt) { this.ang = (this.ang ?? 0.55) + dt * 0.10; const s = this.world.view, c = this.camera, a = this.ang, r = innerWidth > innerHeight ? 3.7 : 5.2; this.rider.setFirstPerson(false); const x = s[0] + Math.cos(a) * r, z = s[2] + Math.sin(a) * r; c.position.set(x, Math.max(s[1] + 0.55, this.track.terrain.height(x, z) + 0.5), z); c.up.set(0, 1, 0); const k = innerWidth > innerHeight ? 0.85 : 0; c.lookAt(s[0] - Math.sin(a) * k, s[1] + 0.18, s[2] + Math.cos(a) * k); if (c.fov !== 45) { c.fov = 45; c.updateProjectionMatrix(); } }
   /** Lower the render resolution when frames are late, raise it again when there is headroom. */

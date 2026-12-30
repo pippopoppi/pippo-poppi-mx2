@@ -1,3 +1,5 @@
+import { mergeGeometries } from '../../vendor/BufferGeometryUtils.js';
+import { View, Woods } from './thicket.js';
 import { THREE, Builder, rod, box, loft, at, canvasTexture } from './geo.js';
 import { noise, offshore, ridge } from '../track/trackGenerator.js';
 import { LIVERY as C } from './motorcycleModel.js';
@@ -20,7 +22,8 @@ export class Environment {
     this.sun = new THREE.DirectionalLight(0xffedcc, 3.5); this.sun.position.copy(SUN).multiplyScalar(40); s.add(this.sun, this.sun.target);
     // sky photograph: from the zenith to just below the horizon
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24, 0, Math.PI * 2, 0, Math.PI * 1088 / 2048), new THREE.MeshBasicMaterial({ map: TEX.sky, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
-    this.dome.renderOrder = -10; this.dome.frustumCulled = false; s.add(this.dome);
+    // the sky goes last, behind everything: only the pixels nothing else covers are painted
+    this.dome.material.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.w * 0.999999;'); }; this.dome.renderOrder = 10; this.dome.frustumCulled = false; s.add(this.dome);
   }
 
   /** Sky, light and haze for a kind of track. */
@@ -40,14 +43,14 @@ export class Environment {
       for (let i = 0; i < L.n; i++) this.rise[i] = (track.featureAt((i + 0.5) * L.ds) - track.featureAt((i - 0.5) * L.ds)) / L.ds;
       for (const f of track.features) if (['table', 'double', 'triple'].includes(f.type)) this.lip[Math.round((f.s0 + f.up) / L.ds) % L.n] = 1;
     }
-    this.natural = !!track.def.theme; this.time ||= { value: 0 }; this.sunDir = SUN; dressGround(this.terrainMat ||= groundMaterial(), track.def.look, track.def.theme);
+    this.natural = !!track.def.theme; this.time ||= { value: 0 }; this.sunDir = SUN; this.terrainMat ||= groundMaterial(); this.farMat ||= groundMaterial(true); for (const m of [this.terrainMat, this.farMat]) dressGround(m, track.def.look, track.def.theme); this.thickets = []; this.look = new View(); this.lookWide = new View();
     const free = this.plan(track);
     this.terrain(track); this.apron(T); this.hills(T);
     this.trees(free.trees); this.grass(free.grass); this.props(track); if (track.def.arena) stadium(this, track); else if (this.natural) dress(this, track);
-    this.setQuality(quality);
+    this.setQuality(quality); delete this.group.updateMatrixWorld; this.group.updateMatrixWorld(true); this.group.updateMatrixWorld = () => {};      // nothing in here moves by itself: no need to work out its place again every frame
   }
   dispose() {
-    this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material !== this.terrainMat) { if (!Object.values(TEX).includes(o.material.map)) o.material.map?.dispose(); o.material.dispose(); } });
+    this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material !== this.terrainMat && o.material !== this.farMat) { if (!Object.values(TEX).includes(o.material.map)) o.material.map?.dispose(); o.material.dispose(); } });
     this.group.clear(); this.chunks = []; this.flags = []; this.grassMesh = this.crowd = this.led = null;
   }
 
@@ -94,7 +97,7 @@ export class Environment {
   terrain(track) {
     const T = track.terrain, c = T.cell, nx = Math.floor((T.nx - 1) / CH), nz = Math.floor((T.nz - 1) / CH), n3 = new Float64Array(3), col = [0, 0, 0];
     const start = track.kind === 'circuit' ? track.finish : -1;
-    const grids = {};                         // shared indices and uvs per resolution
+    const blocks = {}, grids = {};                         // shared indices and uvs per resolution
     const grid = (step) => grids[step] ||= (() => {
       const m = CH / step, w = m + 1, idx = (lod) => {
         const I = []; const v = (i, j) => j * w + i;
@@ -125,7 +128,13 @@ export class Environment {
       q.ring.forEach(([i, j], k) => put(w * w + k, i, j, 0.35));
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(K, 4, true)); g.setAttribute('track', new THREE.BufferAttribute(W, 2)); g.setIndex(q.lods[0]); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.terrainMat); m.position.set(ox, 0, oz); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.group.add(m);
-      if (step === 1) this.chunks.push({ g, lods: q.lods, x: ox + 8, z: oz + 8, l: 0 });
+      if (step === 1) this.chunks.push({ m, g, lods: q.lods, x: ox + CH * c / 2, z: oz + CH * c / 2, r: 11, l: 0 });
+      else (blocks[`${Math.floor(I / 3)},${Math.floor(J / 3)}`] ||= []).push(m);
+    }
+    // the coarse ground away from the track: nine tiles in one, so there are far fewer things to handle per frame
+    for (const list of Object.values(blocks)) {
+      const parts = list.map((m) => { m.geometry.setIndex(m.geometry.index.clone()); return m.geometry.translate(m.position.x, 0, m.position.z); }), g = mergeGeometries(parts); for (const m of list) { this.group.remove(m); m.geometry.dispose(); }
+      g.computeBoundingSphere(); g.computeBoundingBox(); const b = g.boundingSphere, m = new THREE.Mesh(g, this.farMat); m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); this.chunks.push({ m, g, lods: null, x: b.center.x, z: b.center.z, r: Math.hypot(g.boundingBox.max.x - g.boundingBox.min.x, g.boundingBox.max.z - g.boundingBox.min.z) / 2, l: 0 });
     }
     this.ex = [T.x0, T.z0, T.x0 + nx * CH * c, T.z0 + nz * CH * c];
   }
@@ -150,7 +159,7 @@ export class Environment {
     }
     for (let r = 0; r < R.length - 1; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + (i + 1) % n; I.push(a, b, a + n, b, b + n, a + n); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 4)); g.setAttribute('track', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2).fill(99), 2)); g.setIndex(I); g.computeVertexNormals();
-    this.group.add(new THREE.Mesh(g, this.terrainMat)); this.ring = { cx, cz, R, h: rise };
+    this.group.add(new THREE.Mesh(g, this.farMat)); this.ring = { cx, cz, R, h: rise };
   }
   hills(T) {   // three ridges on the horizon, paler with distance
     if (this.track.def.arena) return; const LOOK = { canyon: [[430, 58, 0xa8583a, 3.4, 0.30, 0.6], [560, 96, 0xa9654d, 3.0, 0.48, 0.6], [720, 150, 0x9c7468, 2.6, 0.62, 0.6]], forest: [[340, 20, 0x3f4a2e, 5, 0.40, 2.4], [440, 34, 0x5a6048, 4, 0.60, 2.0], [600, 52, 0x767a68, 3, 0.76, 1.2]], beach: [[430, 60, 0x4d7a4c, 3, 0.34, 1.4], [560, 120, 0x4f7f74, 4, 0.55, 1.0], [720, 190, 0x5f8ca6, 5, 0.70, 0.8]] };
@@ -193,7 +202,7 @@ export class Environment {
       if (theme) { const y = this.ground(x, z); if (theme === 'beach') { if (offshore(land, x, z) > -40) continue; add(x, z, 0.8 + r() * 0.5, 'palm', y); } else if (y < look.snow - 14 + 12 * n && Math.abs(this.ground(x + 3, z) - y) + Math.abs(this.ground(x, z + 3) - y) < 4) add(x, z, 0.8 + r() * 0.6, 'fir', y); continue; }
       add(x, z, 0.85 + r() * 0.65, noise(x / 60, z / 60 + 4) > -0.05 ? 'fir' : 'leaf');
     }
-    const one = { beach: TEX.palms, canyon: TEX.desert }[theme]; this.woods = one ? cutouts(one, out, { cols: 4, rows: 1, sun: SUN, tint: this.cut }) : cutouts(TEX.trees, out, { cols: 4, rows: 2, sun: SUN, tint: this.cut }); this.group.add(this.woods);
+    const one = { beach: TEX.palms, canyon: TEX.desert }[theme]; this.woods = one ? cutouts(one, out, { cols: 4, rows: 1, sun: SUN, tint: this.cut }) : cutouts(TEX.trees, out, { cols: 4, rows: 2, sun: SUN, tint: this.cut }); this.woods.renderOrder = 2; this.group.add(this.woods); this.forest = new Woods(this.woods);
   }
   grass(list) {
     const T = this.track.terrain, cells = {}; let k = 0;
@@ -227,7 +236,7 @@ export class Environment {
       }
       for (let i = 0; i < L.n; i++) if (Math.abs(L.k[i]) < 0.01 && i % 36 === 0 && near(i)) { const sd = (i / 36) % 2 ? 1 : -1, [x, z, h] = off(i, sd * (L.w[i] / 2 + 2.9)); if (free(x, z, 2.4) && free(...off(i + 5, sd * (L.w[i] / 2 + 2.9)), 2.2)) boards.push([x, z, h, (i / 36) % 4]); }
       if (!this.natural) for (const b of track.def.berms) { let c = 0, bd = 1e9; for (let i = 0; i < L.n; i++) { const d = (L.x[i] - b.at[0]) ** 2 + (L.z[i] - b.at[1]) ** 2; if (d < bd) { bd = d; c = i; } } const sd = Math.sign(L.k[c]); for (let k = -5; k <= 5; k++) { const [x, z] = off(c + k * 3, sd * (L.w[c] / 2 + 1.5)); if (free(x, z, 0.9)) for (let y = 0; y < 3; y++) tyres.push([x, z, k, 0.10 + y * 0.2, 1]); } }
-      const g = track.start; for (const sd of [-1, 1]) for (let k = 0; k < 9; k++) { const [x, z, h] = off(g - 6 + k * 3, sd * (L.w[g] / 2 + 2.0)); bales.push([x, z, h, 0.22]); if (k % 2) bales.push([x, z, h + 0.1, 0.66]); }
+      const g = track.start; for (const sd of [-1, 1]) for (let k = 0; k < 9; k++) { const [x, z, h] = off(g - 6 + k * 3, sd * (L.w[g] / 2 + 2.0)); bales.push([x, z, h, 0.22]); if (k % 2) bales.push([x, z, h + 0.1, 0.66]); this.trunks.push({ x, z, r: 0.45, h: 0.8, what: 'Hit the hay bales' }); }
       this.gate(track, off(Math.round(track.finish / L.ds), 0), L.w[g] / 2 + 1.7);
     } else {
       const lab = (x, z, c) => flagAt(x, z, c); for (const r of track.def.ramps) for (const sd of [-1, 1]) lab(r.x + r.up, r.z + sd * (r.w / 2 + 1.6), 1);
@@ -271,15 +280,18 @@ export class Environment {
 
   setQuality(q) {
     setSharpness(q);
-    if (this.terrainMat) { const d = this.terrainMat.defines; if (q) d.FINE = 1; else delete d.FINE; this.terrainMat.needsUpdate = true; }
+    for (const m of [this.terrainMat, this.farMat]) if (m) { if (q) m.defines.FINE = 1; else delete m.defines.FINE; m.needsUpdate = true; }
     this.q = q; const d = [0, 0.6, 1][q]; if (this.grassCells) for (const c of this.grassCells) { c.im.geometry.instanceCount = Math.floor(c.im.userData.n * d); c.im.visible = c.im.geometry.instanceCount > 0; }
     this.lodD = [[24, 60], [38, 90], [60, 130]][q]; this.grassD = [0, 65, 100][q];
-    this.scene.fog.near = (this.now?.fog[1] ?? 90) * [0.67, 1, 1.2][q]; if (this.crowd) this.crowd.geometry.instanceCount = Math.floor(this.crowd.userData.n * [0.4, 0.75, 1][q]); if (this.woods) this.woods.geometry.instanceCount = Math.floor(this.woods.userData.n * [0.45, 0.8, 1][q]);
+    this.scene.fog.near = (this.now?.fog[1] ?? 90) * [0.67, 1, 1.2][q]; if (this.crowd) this.crowd.geometry.instanceCount = Math.floor(this.crowd.userData.n * [0.4, 0.75, 1][q]); this.detail = [0.6, 1, 1.5][q]; this.share = [0.45, 0.8, 1][q]; for (const v of [this.look, this.lookWide]) v?.p.setX(1e9);
   }
-  update(cam, dt) {
+  update(camera, dt) {
+    const cam = camera.position;
     if (this.time) this.time.value += dt; if (this.led) this.led.offset.x = (this.led.offset.x + dt * 0.03) % 1; this.dome.position.copy(cam); this.dome.position.y = 0;
     const [a, b] = this.lodD;
-    for (const c of this.chunks) { const d = Math.hypot(c.x - cam.x, c.z - cam.z) - 11, l = d < a ? 0 : d < b ? 1 : 2; if (l !== c.l) { c.l = l; c.g.setIndex(c.lods[l]); } }
+    for (const c of this.chunks) { const d = Math.hypot(c.x - cam.x, c.z - cam.z) - c.r, l = d < a ? 0 : d < b ? 1 : 2; if (l !== c.l) { c.l = l; if (c.lods) c.g.setIndex(c.lods[l]); } c.m.material = d > 88 ? this.farMat : this.terrainMat; }
+    if (this.look?.moved(camera)) for (const t of this.thickets) t.update(camera, this.detail);
+    if (this.forest && this.lookWide.moved(camera, 5)) this.forest.update(camera, this.share);
     if (this.q) for (const c of this.grassCells) c.im.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < this.grassD + 28;
   }
 }

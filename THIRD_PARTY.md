@@ -42,6 +42,8 @@ The skies of the tracks are from [Poly Haven](https://polyhaven.com/hdris), CC0:
 
 ## Motocross gear
 
+`assets/models/rider-pro.*`: This work is based on ["Eric Rigged 001 - Rigged 3D Business Man"](https://sketchfab.com/3d-models/eric-rigged-001-rigged-3d-business-man-a46bc9f67aaa415bb4f3241eef900e7f) by [Renderpeople](https://sketchfab.com/renderpeople) licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: suit turned into motocross clothes and gloves, hands closed, head and shoes replaced by the helmet and boots listed below (boot panels recoloured).
+
 `assets/models/rider-mx.*`: body from [Motocross Rider Character](https://mint.gg/free-3d-models/motocross-rider-character) by Mint, CC0, with the helmet, boots and gloves of the models listed below; the back plate and number were added.
 
 ## Palms

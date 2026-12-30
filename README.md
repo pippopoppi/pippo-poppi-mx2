@@ -15,13 +15,17 @@
 | Lean by hand (optional) | Turn on in Settings, Controls | Up / down | Left stick |
 | Reset, camera, pause, mute | Buttons at the top | R, V, P, M | B, Y, Start |
 
-**Riding help:** Easy, Normal (default) or Pro. Help lines the bike up with landings, follows the track gently when you let go of the steering, and holds wheelies. Settings also has automatic gas, flips and swapped sides.
+**Riding help:** Easy, Normal (default) or Pro. Help lines the bike up with landings, follows the track gently when you let go of the steering, and holds wheelies. It also decides how big a mistake the rider can save. Settings also has automatic gas, flips and swapped sides.
 
 ## How it rides
 
-The suspension, jumps and landings are simulated with a spring and damper on each wheel. Steering and leaning are direct and limited by grip, so the bike never needs balancing. The rider moves up and forward on the gas and back on the brakes, which shifts the bike's balance a little. Gravity is stronger than on Earth to keep jumps quick. The numbers are in `js/physics/bike.js`.
+The suspension, jumps and landings are simulated with a spring and damper on each wheel. Steering and leaning are direct, so the bike never needs balancing. Each tyre has one share of grip for turning and for gas or brake: too much of both and the bike slides. The rider moves up and forward on the gas and back on the brakes, which shifts the bike's balance a little. He stands up for jumps, folds when he lands, puts the inside leg out in corners and a foot down when parked. Gravity is stronger than on Earth to keep jumps quick. The numbers are in `js/physics/bike.js`.
+
+**Ways to crash:** landing nose-first, sideways or far too hard; full gas and full steering until the back slides out; closing the gas suddenly in a big slide; braking hard while leaned over; looping a wheelie; hitting trees, rocks or the start's hay bales; or several rough moments in a row. In the air gas lifts the nose and the brake drops it.
 
 The handling model is adapted from [Riding Dirty](https://github.com/willtran87/project-riding-dirty) by Will Tran (MIT). See [THIRD_PARTY.md](THIRD_PARTY.md).
+
+**Performance:** Settings > View > Performance display (or F3) shows frames per second, time per frame, graphics time where the browser can measure it, draw calls and triangles while riding. The game aims for 16.7 ms per frame. Rocks and props have three levels of detail (`js/graphics/thicket.js`).
 
 ## Run and test
 
