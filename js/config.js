@@ -22,11 +22,15 @@ export const CRASH = { respawnDelay: 2.1 };
 export const WET = { levels: [[0, 0], [1, 0], [1, 0.85]], pool: [0.98, 0.56], slope: [0.975, 0.996], dip: 2, darken: 0.45 };
 /** Dirt on the bike, 0..1. Per second at 50 km/h and per wheel: dry ground, mud, puddle, sea. dust = most that dry ground gives. splat = one crash. */
 export const DIRT = { dry: 0.004, mud: 0.011, puddle: 0.03, wash: 0.25, dust: 0.28, max: 0.85, splat: 0.12 };
-/** Dust, clumps, water and smoke (js/graphics/particles.js). levels: Off, Light, Full. pools (most at once) and rate: for Low, Medium, High graphics.
+/** Dust, clumps, water and smoke (js/graphics/particles.js). levels: Off, Light, Full. pools (most at once) and rate: for Low, Medium, High, Ultra graphics.
  *  Numbers per second at full strength: trail = dust behind a rolling wheel, dig = dust from a spinning or sliding tyre, roost = thrown clumps, thick = how much dust hides, splash = drops, slide = rider sliding after a crash.
  *  near: closer to the camera than this (metres) dust fades away, so it never hides the track. stay: seconds that clumps lie on the ground. */
 export const FX = {
-  levels: [0, 0.5, 1], pools: { puffs: [70, 170, 320], bits: [160, 420, 800] }, rate: [0.45, 1, 1.6], near: [0.9, 2.8], wind: [0.55, 0, 0.30], drag: 2.4, stay: [1.2, 3.0],
+  levels: [0, 0.5, 1], pools: { puffs: [70, 170, 320, 480], bits: [160, 420, 800, 1200] }, rate: [0.45, 1, 1.6, 2.2], near: [0.9, 2.8], wind: [0.55, 0, 0.30], drag: 2.4, stay: [1.2, 3.0],
   thick: 0.55, trail: 85, dig: 60, roost: 170, splash: 380, slide: 1.4, burst: { dust: 30, clods: 34, water: 60 },
   smoke: { idle: 14, gas: 9, burst: 42, puff: 0.16, alpha: 0.20, tone: [0.40, 0.42, 0.47] }, foam: [0.85, 0.92, 0.95], murk: [0.34, 0.26, 0.19],
 };
+/** Shadows of drifting clouds: metres before the pattern repeats, wind in metres per second. How cloudy each track is: js/graphics/moods.js. */
+export const CLOUDS = { size: 460, wind: [7, 3] };
+/** Light glow (js/graphics/glow.js). threshold: only light brighter than this glows (white paint in full sun is about 1.5); limit: the most one point can give; radius: how far it spreads, 0..1; from: lowest graphics level that has it; samples: smoothing of edges per graphics level, the dearest part. */
+export const GLOW = { threshold: 2.0, limit: 8, strength: 0.16, radius: 0.75, steps: 4, from: 2, samples: [2, 2, 2, 4] };

@@ -31,6 +31,8 @@ The handling model is adapted from [Riding Dirty](https://github.com/willtran87/
 
 **Dust, clumps, water and smoke** (`js/graphics/particles.js`): dust in the colour of the track, clumps thrown by the tyres that stay on the ground for a moment, splashes, bursts on landings and crashes, thin exhaust smoke. How much depends on gas, slip, speed, ground and how hard the bike lands. The graphics card moves them. Settings > View > Dust, clumps and smoke: Off, Light or Full; the numbers are `FX` in `js/config.js`.
 
+**Cloud shadows** drift over the land with the wind (`CLOUDS` in `js/config.js`, how cloudy each track is in `js/graphics/moods.js`). **Light glow** (`js/graphics/glow.js`, `GLOW` in the config: threshold, strength, radius) puts a halo on floodlights and on sun glints; it needs High or Ultra graphics. Both can be turned off in Settings > View. **Ultra** shows more detail further away, finer shadows and more dust, and is meant for computers with a separate graphics card.
+
 **Performance:** Settings > View > Performance display (or F3) shows frames per second, time per frame, graphics time where the browser can measure it, draw calls and triangles while riding. The game aims for 16.7 ms per frame. Rocks and props have three levels of detail (`js/graphics/thicket.js`).
 
 ## Run and test

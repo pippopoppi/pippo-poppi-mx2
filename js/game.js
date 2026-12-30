@@ -5,6 +5,8 @@ import { Colliders } from './physics/bike.js';
 import { buildCircuit, buildTraining } from './track/trackGenerator.js';
 import { CIRCUITS, TRAINING } from './track/trackDefinition.js';
 import { Sunlight } from './graphics/sunlight.js';
+import { Glow } from './graphics/glow.js';
+import { GLOW } from './config.js';
 import { Grime } from './graphics/wetness.js';
 import { DIRT } from './config.js';
 import { Meter } from './graphics/meter.js';
@@ -35,7 +37,7 @@ export class Game {
     this.particles = new Particles(this.scene); this.rig = new CameraRig(this.camera); this.audio = new Audio();
     this.blob = this.makeBlob(); this.scene.add(this.blob); const sh = this.env.sun.shadow; sh.camera.left = sh.camera.bottom = -3.4; sh.camera.right = sh.camera.top = 3.4; sh.camera.near = 5; sh.camera.far = 60; sh.bias = -0.0006; sh.normalBias = 0.015;
     this.input = new Input(this.settings); this.ui = new UI(this.settings, (k) => this.apply(k)); this.bindings();
-    this.meter = new Meter(r);
+    this.meter = new Meter(r); this.glow = new Glow(r);
     this.fps = 60; this.res = 1; this.slowT = 0; this.fastT = 0; this.shadowDist = 0;
     this.select(this.settings.track); for (const k of ['quality', 'camera', 'volume', 'marks', 'meter', 'dirt']) this.apply(k);
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); this.resize();
@@ -55,7 +57,7 @@ export class Game {
     const on = (id, f) => $(id).addEventListener('click', f), I = this.input;
     on('btnRide', () => this.start(this.settings.track)); on('btnTraining', () => this.start('training')); on('btnSettings', () => this.openSettings('menu')); on('btnResume', () => this.resume()); on('btnRestart', () => { this.toStart(); this.resume(); }); on('btnSettings2', () => this.openSettings('pause')); on('btnMenu', () => this.menu()); on('btnHome', () => this.menu()); on('btnBack', () => this.closeSettings());
     on('btnMute', () => { this.settings.muted = !this.settings.muted; saveSettings(this.settings); this.apply('muted'); this.ui.refresh(); });
-    on('btnReset2', () => { const { bike, rider, track, bests } = this.settings; Object.assign(this.settings, DEFAULTS, { bike, rider, track, bests, seen: true }); saveSettings(this.settings); this.ui.refresh(); this.ui.layout(); for (const k of ['help', 'wet', 'dirt', 'fx', 'quality', 'camera', 'volume', 'marks', 'meter']) this.apply(k); });
+    on('btnReset2', () => { const { bike, rider, track, bests } = this.settings; Object.assign(this.settings, DEFAULTS, { bike, rider, track, bests, seen: true }); saveSettings(this.settings); this.ui.refresh(); this.ui.layout(); for (const k of ['help', 'wet', 'dirt', 'fx', 'quality', 'clouds', 'camera', 'volume', 'marks', 'meter']) this.apply(k); });
     document.addEventListener('pointerdown', (e) => { if (this.state === 'play' && this.world.bike.crashed && this.world.t.crash > 0.5 && !e.target.closest('#top')) this.respawn(); });
     I.bind('reset', () => { if (this.state === 'play') this.respawn(); });
     I.bind('camera', () => { if (this.state !== 'play') return; this.rig.next(); this.settings.camera = this.rig.mode; saveSettings(this.settings); this.ui.refresh(); this.ui.delta(CAMERAS[this.rig.mode], null); });
@@ -63,11 +65,11 @@ export class Game {
   }
   apply(k) {
     const s = this.settings; if (this.world && (k === 'help' || k === 'flips')) { this.world.setHelp(s.help, s.flips); $('assistTag').textContent = { easy: 'Easy', normal: 'Normal', pro: 'Pro' }[s.help]; }
-    if (k === 'quality' || k === 'shadows') { this.env.setQuality(s.quality); this.particles.set(s.fx, s.quality); const on = s.shadows; this.renderer.shadowMap.enabled = on; this.env.sun.castShadow = on; const z = [512, 1024, 2048][s.quality], sh = this.env.sun.shadow; if (sh.mapSize.x !== z) { sh.mapSize.set(z, z); sh.map?.dispose(); sh.map = null; } this.blob.visible = !on; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); this.res = 1; this.resize(); this.bakeSun(); }
-    if (k === 'meter') this.meter.show(s.meter); if (k === 'wet') this.env.setWet(s.wet); if (k === 'fx') this.particles.set(s.fx, s.quality); if (k === 'dirt') { this.grime.on = s.dirt; this.grime.put(); }
+    if (k === 'quality' || k === 'shadows') { this.env.setQuality(s.quality); this.particles.set(s.fx, s.quality); const on = s.shadows; this.renderer.shadowMap.enabled = on; this.env.sun.castShadow = on; const z = [512, 1024, 2048, 2048][s.quality], sh = this.env.sun.shadow; if (sh.mapSize.x !== z) { sh.mapSize.set(z, z); sh.map?.dispose(); sh.map = null; } this.blob.visible = !on; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); this.res = 1; this.resize(); this.bakeSun(); }
+    if (k === 'meter') this.meter.show(s.meter); if (k === 'wet') this.env.setWet(s.wet); if (k === 'glow' || k === 'quality') this.glow.set(s.glow && s.quality >= GLOW.from, GLOW.samples[s.quality]); if (k === 'clouds') this.bakeSun(); if (k === 'fx') this.particles.set(s.fx, s.quality); if (k === 'dirt') { this.grime.on = s.dirt; this.grime.put(); }
     if (k === 'bike') this.wear(s.bike); if (k === 'rider') this.dressUp(s.rider); if (k === 'track') this.visit(s.track); if (k === 'camera') { this.rig.mode = s.camera; this.rig.snap = true; } if (k === 'volume' || k === 'muted') { this.audio.volume = s.volume; this.audio.muted = s.muted; $('btnMute').textContent = s.muted ? 'Sound off' : 'Sound on'; } if (k === 'marks') { this.particles.enableMarks = s.marks; this.particles.clear(); }
   }
-  resize() { const w = innerWidth, h = innerHeight, cap = [1.25, 2, 2.5][this.settings.quality]; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, cap) * this.res); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  resize() { const w = innerWidth, h = innerHeight, cap = [1.25, 2, 2.5, 3][this.settings.quality]; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, cap) * this.res); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
 
   // ------------------------------------------------------------------ tracks and riding
   select(id, force) {
@@ -75,7 +77,7 @@ export class Game {
     this.world = new World(this.track); this.world.onStep = (w, dt) => this.step(w, dt); this.apply('help'); this.env.load(this.track, this.settings.quality); this.reflect(); this.particles.light(this.env); this.bakeSun(); this.world.sim.colliders = new Colliders(this.env.trunks); this.toStart();
   }
   /** Shadows of the whole track, once per track and quality. */
-  bakeSun() { if (!this.env.track) return; const { shadows, quality: q } = this.settings; this.sunlight.bake(this.renderer, this.env, SUN, shadows ? [1024, 2048, 4096][q] : 0, [1, 4, 4][q]); this.sunlight.dress(this.particles.root); for (const m of [...Object.values(this.bikes || {}), ...Object.values(this.riders || {})]) this.sunlight.dress(m.root); }
+  bakeSun() { if (!this.env.track) return; const { shadows, quality: q } = this.settings; this.sunlight.bake(this.renderer, this.env, SUN, shadows ? [1024, 2048, 4096, 6144][q] : 0, [1, 4, 4, 4][q], this.settings.clouds ? this.env.now.clouds : null); this.sunlight.dress(this.particles.root); for (const m of [...Object.values(this.bikes || {}), ...Object.values(this.riders || {})]) this.sunlight.dress(m.root); }
   /** The sharp shadow follows the bike, and the rider too when he is thrown off. It moves in whole pixels, so that its edges do not shimmer. */
   followSun(s, thrown) {
     const L = this.env.sun, c = L.shadow.camera, t = L.target.position.set(s[0], s[1] - 0.3, s[2]), v = this._sv ||= new THREE.Vector3(), M = this._sm ||= new THREE.Matrix4(); let half = 3.4;
@@ -155,7 +157,7 @@ export class Game {
   // ------------------------------------------------------------------ frame
   frame(t) {
     requestAnimationFrame(this.frame); const now = t / 1000, raw = this.lastT ? now - this.lastT : 1 / 60; this.lastT = now; const dt = Math.min(0.1, Math.max(0, raw)); if (raw > 0) this.fps += (1 / Math.max(raw, 1e-3) - this.fps) * 0.05;
-    this.meter.begin(); this.tick(dt); this.meter.end(raw, ['Low', 'Medium', 'High'][this.settings.quality], this.state === 'play'); if (this.state === 'play') this.adapt(raw);
+    this.meter.begin(); this.tick(dt); this.meter.end(raw, ['Low', 'Medium', 'High', 'Ultra'][this.settings.quality], this.state === 'play'); if (this.state === 'play') this.adapt(raw);
   }
   tick(dt) {
     const w = this.world, b = w.bike, play = this.state === 'play', sdt = play ? dt : 0;
@@ -168,10 +170,11 @@ export class Game {
   draw(dt, sdt) {
     const w = this.world, s = w.view, b = w.bike, T = this.track.terrain; this.bikeModel.update(s); this.grime.follow(this.bikeModel.root); if (w.ragdoll.active) this.rider.ragdoll(s, dt); else this.rider.pose(s, this.bikeModel);
     if (this.state !== 'menu') this.rig.update(this.state === 'play' ? dt : 0, w, this.rider, T, { fov: this.settings.fov, height: this.settings.camHeight, stabilise: this.settings.stabilise });
-    this.particles.update(sdt); this.env.update(this.camera, dt); this.followSun(s, w.ragdoll.active);
+    this.particles.update(sdt); this.env.update(this.camera, dt); this.followSun(s, w.ragdoll.active); this.sunlight.drift(dt);
     if (this.blob.visible) { const h = T.height(s[0], s[2]), k = Math.max(0.25, 1 - (s[1] - h - 0.6) * 0.22), n = this._n ||= [0, 1, 0]; T.normal(s[0], s[2], n); this.blob.position.set(s[0], h + 0.03, s[2]); this.blob.quaternion.setFromUnitVectors(this._u ||= new THREE.Vector3(0, 1, 0), (this._v ||= new THREE.Vector3()).set(...n)); this.blob.rotateY(b.heading); this.blob.material.opacity = k; }
-    this.meter.draw(() => this.renderer.render(this.scene, this.camera));
+    this.meter.draw(() => this.paint());
   }
+  paint() { this.glow.render(this.scene, this.camera); }
   orbit(dt) { this.ang = (this.ang ?? 0.55) + dt * 0.10; const s = this.world.view, c = this.camera, a = this.ang, r = innerWidth > innerHeight ? 3.7 : 5.2; this.rider.setFirstPerson(false); const x = s[0] + Math.cos(a) * r, z = s[2] + Math.sin(a) * r; c.position.set(x, Math.max(s[1] + 0.55, this.track.terrain.height(x, z) + 0.5), z); c.up.set(0, 1, 0); const k = innerWidth > innerHeight ? 0.85 : 0; c.lookAt(s[0] - Math.sin(a) * k, s[1] + 0.18, s[2] + Math.cos(a) * k); if (c.fov !== 45) { c.fov = 45; c.updateProjectionMatrix(); } }
   /** Lower the render resolution when frames are late, raise it again when there is headroom. */
   adapt(raw) { if (!this.settings.autoQuality || raw > 0.25) return; const f = this.fps; this.slowT = f < 50 ? this.slowT + raw : 0; this.fastT = f > 58 ? this.fastT + raw : 0; if (this.slowT > 1.2 && this.res > 0.5) { this.res = Math.max(0.5, this.res * 0.85); this.slowT = 0; this.resize(); } else if (this.fastT > 12 && this.res < 1) { this.res = Math.min(1, this.res * 1.1); this.fastT = 0; this.resize(); } }

@@ -70,8 +70,8 @@ export const WET_GLSL = {
           vec2 rp = vXZ + 0.22 * sin(vXZ.yx * 2.3 + uTime * 0.4); wn.xz += gPool * (1.0 - smoothstep(8.0, 26.0, length(vViewPosition))) * 0.007 * (vec2(0.80, 0.60) * sin(dot(rp, vec2(8.8, 6.6)) + uTime * 2.6) + vec2(-0.35, 0.94) * sin(dot(rp, vec2(-5.9, 15.8)) - uTime * 3.3) + vec2(0.97, -0.24) * sin(dot(rp, vec2(21.3, -5.3)) + uTime * 4.1));
         #endif
         wn = normalize(wn); vec3 rd = reflect(-toEye, wn); rd.y = abs(rd.y); float fr = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(wn, toEye)), 4.0), sd = max(0.0, dot(rd, uSunDir)), lit = 1.0;
-        #ifdef SUN_MAP
-          lit = sunSeen(-vViewPosition);
+        #if defined(SUN_MAP) || defined(CLOUDS)
+          lit = sunLeft(-vViewPosition);
         #endif
         outgoingLight = mix(outgoingLight, skyAt(rd) * mix(vec3(1.0), vec3(0.86, 0.76, 0.64), gPool), clamp(fr * 1.15, 0.0, 0.68) * max(gPool, 0.22 * gWet * nearby));
         outgoingLight += uGlint * lit * (gPool * 1.2 * pow(sd, 420.0) + gWet * nearby * (1.0 - gPool) * 0.05 * pow(sd, 22.0));

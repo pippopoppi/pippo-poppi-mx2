@@ -1,5 +1,6 @@
 import { THREE } from './geo.js';
 import { WATER, WET_GLSL } from './wetness.js';
+import { CLOUD_GLSL } from './sunlight.js';
 import { GLTFLoader } from '../../vendor/GLTFLoader.js';
 
 /** Picture files used by the scenery (sources and licences in THIRD_PARTY.md). Loaded once, before the game starts. */
@@ -32,7 +33,7 @@ export const loadTheme = (theme) => (!theme ? Promise.resolve() : themes[theme] 
 }).catch((e) => { console.warn('Scenery did not load', e); delete themes[theme]; })]));
 
 /** Sharpness of the ground at shallow angles. By far the most expensive part of the ground on small GPUs. */
-export function setSharpness(q) { for (const k in TEX) { const a = CUT.includes(k) ? 1 : [1, 2, 4][q]; if (TEX[k].anisotropy !== a) { TEX[k].anisotropy = a; TEX[k].needsUpdate = true; } } }
+export function setSharpness(q) { for (const k in TEX) { const a = CUT.includes(k) ? 1 : [1, 2, 4, 8][q]; if (TEX[k].anisotropy !== a) { TEX[k].anisotropy = a; TEX[k].needsUpdate = true; } } }
 
 /** Ground: photo textures laid out in world metres, tinted by the vertex colour. Vertex alpha = how grassy it is. */
 export const GROUND = { uSoft: { value: 0 }, tD: { value: null }, tDN: { value: null }, tR: { value: null }, tG: { value: null }, tGN: { value: null }, tRN: { value: null }, uRock: { value: new THREE.Color() }, uSnow: { value: 999 } };   // soft: 0 = stony dirt, 1 = smooth sand
@@ -130,17 +131,21 @@ export function cutouts(tex, list, { cols, rows, aspect = 1, cross = false, sun,
   for (let k = 0; k < (cross ? 2 : 1); k++) { const o = P.length / 3; for (const [x, y] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { P.push(x, y, k); U.push(x + 0.5, y); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
   g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((t) => t.slice(0, 4))), 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((t) => t.slice(4, 7))), 3)); g.instanceCount = list.length;
-  const m = new THREE.MeshBasicMaterial({ map: tex, color: tint, alphaTest: 0.35, side: THREE.DoubleSide }); m.alphaToCoverage = true; m.userData.grass = cross;
+  const m = new THREE.MeshBasicMaterial({ map: tex, color: tint, alphaTest: 0.35, side: THREE.DoubleSide }); m.alphaToCoverage = true; m.userData.grass = !cheer;
   Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });   // soft edges must not make the page show through
   m.onBeforeCompile = (s) => {
     s.uniforms.uSun = { value: sun }; if (cheer) s.uniforms.uT = cheer;
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 iA; attribute vec3 iB; uniform vec3 uSun; varying float vLit;\n#ifdef SUN_MAP\nuniform highp sampler2DShadow sunMap; uniform highp mat4 sunWorld;\n#endif\n ${cheer ? 'uniform float uT;' : ''}`).replace('#include <uv_vertex>', `
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 iA; attribute vec3 iB; uniform vec3 uSun; varying float vLit;\n#ifdef SUN_MAP\nuniform highp sampler2DShadow sunMap; uniform highp mat4 sunWorld;\n#elif defined(CLOUDS)\nuniform highp mat4 sunWorld;\n#endif\n${CLOUD_GLSL}\n ${cheer ? 'uniform float uT;' : ''}`).replace('#include <uv_vertex>', `
       float cu = iB.y > 0.5 ? 1.0 - uv.x : uv.x; cu = 0.004 + cu * 0.992;
       vMapUv = vec2((mod(iB.x, ${cols.toFixed(1)}) + cu) / ${cols.toFixed(1)}, 1.0 - (floor(iB.x / ${cols.toFixed(1)}) + 1.0 - (0.004 + uv.y * 0.992)) / ${rows.toFixed(1)});`)
       .replace('#include <begin_vertex>', `
       vec2 tc = normalize(cameraPosition.xz - iA.xz), rt = ${cross ? 'vec2(cos(iB.y * 40.0 + position.z * 1.57), sin(iB.y * 40.0 + position.z * 1.57))' : 'vec2(tc.y, -tc.x)'};
       vec3 transformed = iA.xyz + vec3(rt.x * position.x, position.y * ${(1 / aspect).toFixed(3)}, rt.y * position.x) * iA.w;
-      vLit = iB.z * (${cross ? 'mix(0.70, 1.12, position.y)' : '0.98 + 0.24 * dot(tc, normalize(uSun.xz))'});${cross ? '\n#ifdef SUN_MAP\n{ vec3 sp = (sunWorld * vec4(iA.xyz + vec3(0.0, 0.25, 0.0), 1.0)).xyz; if (all(greaterThan(sp, vec3(0.002))) && all(lessThan(sp, vec3(0.998)))) vLit *= mix(0.50, 1.0, texture(sunMap, sp)); }\n#endif\n' : ''}${cheer ? ` float ph = fract(sin(dot(iA.xz, vec2(12.9898, 78.233))) * 43758.5); transformed.y += 0.16 * max(0.0, sin(uT * (3.0 + 2.5 * ph) + ph * 40.0)) * step(0.35, ph);
+      vLit = iB.z * (${cross ? 'mix(0.70, 1.12, position.y)' : '0.98 + 0.24 * dot(tc, normalize(uSun.xz))'});${cross ? '\n#ifdef SUN_MAP\n{ vec3 sp = (sunWorld * vec4(iA.xyz + vec3(0.0, 0.25, 0.0), 1.0)).xyz; if (all(greaterThan(sp, vec3(0.002))) && all(lessThan(sp, vec3(0.998)))) vLit *= mix(0.50, 1.0, texture(sunMap, sp)); }\n#endif\n' : ''}
+#ifdef CLOUDS
+vLit *= mix(1.0, cloudSeen((sunWorld * vec4(iA.xyz, 1.0)).xy), ${cross ? '0.65' : '0.60'});
+#endif
+${cheer ? ` float ph = fract(sin(dot(iA.xz, vec2(12.9898, 78.233))) * 43758.5); transformed.y += 0.16 * max(0.0, sin(uT * (3.0 + 2.5 * ph) + ph * 40.0)) * step(0.35, ph);
       vLit += 5.0 * step(0.99965, fract(sin(ph * 91.7 + floor(uT * 9.0) * 0.37) * 4375.85));` : ''}`);   // jumping people, camera flashes
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLit;').replace('#include <color_fragment>', 'diffuseColor.rgb *= vLit;');
   }; m.customProgramCacheKey = () => `cut${cols}${rows}${aspect}${cross}${!!cheer}`;

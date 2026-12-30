@@ -6,6 +6,7 @@ import { LIVERY as C } from './motorcycleModel.js';
 import { dress } from './scenery.js';
 import { stadium } from './stadium.js';
 import { MOODS } from './moods.js';
+import { finished } from './glow.js';
 import { setWater, wetMap } from './wetness.js';
 import { dressGround, TEX, boxMaterial, cutouts, groundMaterial, setSharpness } from './assets.js';
 
@@ -14,8 +15,14 @@ const rand = (s) => () => ((s = Math.imul(s, 48271) % 2147483647) + 2147483647) 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const SUN = new THREE.Vector3(0.52, 0.62, 0.42).normalize();     // where the light comes from; changes with the track
 
+/** Only the points of a tile that a coarser index still uses. */
+function thin(g, index) {
+  const at = new Map(), I = Array.from(index.array, (i) => { if (!at.has(i)) at.set(i, at.size); return at.get(i); }), out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) { const k = a.itemSize, A = new a.array.constructor(at.size * k); for (const [i, j] of at) for (let e = 0; e < k; e++) A[j * k + e] = a.array[i * k + e]; out.setAttribute(name, new THREE.BufferAttribute(A, k, a.normalized)); } out.setIndex(I); return out;
+}
+
 export class Environment {
-  constructor(scene) { this.scene = scene; this.group = new THREE.Group(); scene.add(this.group); this.chunks = []; this.sky(); }
+  constructor(scene) { this.scene = scene; this.group = new THREE.Group(); scene.add(this.group); this.chunks = []; this.slabs = []; this.sky(); }
 
   sky() {
     const s = this.scene; s.fog = new THREE.Fog(0xc6d3de, 90, 520);
@@ -24,7 +31,7 @@ export class Environment {
     // sky photograph: from the zenith to just below the horizon
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24, 0, Math.PI * 2, 0, Math.PI * 1088 / 2048), new THREE.MeshBasicMaterial({ map: TEX.sky, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
     // the sky goes last, behind everything: only the pixels nothing else covers are painted
-    this.dome.material.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.w * 0.999999;'); }; this.dome.renderOrder = 10; this.dome.frustumCulled = false; s.add(this.dome);
+    this.dome.material.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.w * 0.999999;'); }; finished(this.dome.material); this.dome.renderOrder = 10; this.dome.frustumCulled = false; s.add(this.dome);
   }
 
   /** Sky, light and haze for a kind of track. */
@@ -52,7 +59,7 @@ export class Environment {
   }
   dispose() {
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material !== this.terrainMat && o.material !== this.farMat) { if (!Object.values(TEX).includes(o.material.map)) o.material.map?.dispose(); o.material.dispose(); } });
-    this.group.clear(); this.chunks = []; this.flags = []; this.grassMesh = this.crowd = this.led = null;
+    this.group.clear(); this.chunks = []; this.slabs = []; this.flags = []; this.grassMesh = this.crowd = this.led = null;
   }
 
   /** Where vegetation goes; trees also darken the ground below them (cheap baked shade). */
@@ -98,7 +105,7 @@ export class Environment {
   terrain(track) {
     const wet = wetMap(track), T = track.terrain, c = T.cell, nx = Math.floor((T.nx - 1) / CH), nz = Math.floor((T.nz - 1) / CH), n3 = new Float64Array(3), col = [0, 0, 0];
     const start = track.kind === 'circuit' ? track.finish : -1;
-    const blocks = {}, grids = {};                         // shared indices and uvs per resolution
+    const blocks = {}, slabs = {}, grids = {};                         // shared indices and uvs per resolution
     const grid = (step) => grids[step] ||= (() => {
       const m = CH / step, w = m + 1, idx = (lod) => {
         const I = []; const v = (i, j) => j * w + i;
@@ -129,13 +136,18 @@ export class Environment {
       q.ring.forEach(([i, j], k) => put(w * w + k, i, j, 0.35));
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(K, 4, true)); g.setAttribute('track', new THREE.BufferAttribute(W, 2)); if (step === 1) g.setAttribute('wet', new THREE.BufferAttribute(D, 2, true)); g.setIndex(q.lods[0]); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.terrainMat); m.position.set(ox, 0, oz); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.group.add(m);
-      if (step === 1) this.chunks.push({ m, g, lods: q.lods, x: ox + CH * c / 2, z: oz + CH * c / 2, r: 11, l: 0 });
+      if (step === 1) { const t = { m, g, lods: q.lods, x: ox + CH * c / 2, z: oz + CH * c / 2, r: 11, l: 0 }; this.chunks.push(t); (slabs[`${Math.floor(I / 4)},${Math.floor(J / 4)}`] ||= []).push(t); }
       else (blocks[`${Math.floor(I / 3)},${Math.floor(J / 3)}`] ||= []).push(m);
     }
     // the coarse ground away from the track: nine tiles in one, so there are far fewer things to handle per frame
     for (const list of Object.values(blocks)) {
       const parts = list.map((m) => { m.geometry.setIndex(m.geometry.index.clone()); return m.geometry.translate(m.position.x, 0, m.position.z); }), g = mergeGeometries(parts); for (const m of list) { this.group.remove(m); m.geometry.dispose(); }
       g.computeBoundingSphere(); g.computeBoundingBox(); const b = g.boundingSphere, m = new THREE.Mesh(g, this.farMat); m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); this.chunks.push({ m, g, lods: null, x: b.center.x, z: b.center.z, r: Math.hypot(g.boundingBox.max.x - g.boundingBox.min.x, g.boundingBox.max.z - g.boundingBox.min.z) / 2, l: 0 });
+    }
+    // far away, up to sixteen fine tiles are drawn as one simple slab: a hundred draw calls fewer on winding tracks
+    for (const tiles of Object.values(slabs)) {
+      if (tiles.length < 2) continue; const g = mergeGeometries(tiles.map((t) => thin(t.g, t.lods[2]).translate(t.m.position.x, 0, t.m.position.z))); g.computeBoundingSphere(); g.computeBoundingBox(); const b = g.boundingBox, m = new THREE.Mesh(g, this.farMat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; this.group.add(m);
+      this.slabs.push({ m, tiles, x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2 });
     }
     this.ex = [T.x0, T.z0, T.x0 + nx * CH * c, T.z0 + nz * CH * c];
   }
@@ -174,7 +186,7 @@ export class Environment {
       }
       const w = alps ? 5 : 3; for (let i = 0; i < n; i++) for (let r = 0; r < w - 1; r++) { const a = i * w + r, b = ((i + 1) % n) * w + r; I.push(a, a + 1, b, b, a + 1, b + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I);
-      this.group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, toneMapped: false })));
+      this.group.add(new THREE.Mesh(g, finished(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, toneMapped: false }))));
     }
   }
 
@@ -281,19 +293,22 @@ export class Environment {
 
   /** 0 = dry, 1 = some mud, 2 = after rain */
   setWet(level, q = this.q) { this.wet = level; setWater(this, level, q); }
+  /** All ground in full detail, for drawing the shadows of the track. */
+  whole() { for (const s of this.slabs) { s.m.visible = false; for (const t of s.tiles) t.m.visible = true; } for (const c of this.chunks) if (c.lods) { c.g.setIndex(c.lods[0]); c.l = 0; } }
   setQuality(q) {
     setSharpness(q);
     for (const m of [this.terrainMat, this.farMat]) if (m) { if (q) m.defines.FINE = 1; else delete m.defines.FINE; m.needsUpdate = true; }
     if (this.track) this.setWet(this.wet ?? 1, q);
-    this.q = q; const d = [0, 0.6, 1][q]; if (this.grassCells) for (const c of this.grassCells) { c.im.geometry.instanceCount = Math.floor(c.im.userData.n * d); c.im.visible = c.im.geometry.instanceCount > 0; }
-    this.lodD = [[24, 60], [38, 90], [60, 130]][q]; this.grassD = [0, 65, 100][q];
-    this.scene.fog.near = (this.now?.fog[1] ?? 90) * [0.67, 1, 1.2][q]; if (this.crowd) this.crowd.geometry.instanceCount = Math.floor(this.crowd.userData.n * [0.4, 0.75, 1][q]); this.detail = [0.6, 1, 1.5][q]; this.share = [0.45, 0.8, 1][q]; for (const v of [this.look, this.lookWide]) v?.p.setX(1e9);
+    this.q = q; const d = [0, 0.6, 1, 1][q]; if (this.grassCells) for (const c of this.grassCells) { c.im.geometry.instanceCount = Math.floor(c.im.userData.n * d); c.im.visible = c.im.geometry.instanceCount > 0; }
+    this.lodD = [[24, 60], [38, 90], [60, 130], [90, 190]][q]; this.grassD = [0, 65, 100, 160][q];
+    this.scene.fog.near = (this.now?.fog[1] ?? 90) * [0.67, 1, 1.2, 1.3][q]; if (this.crowd) this.crowd.geometry.instanceCount = Math.floor(this.crowd.userData.n * [0.4, 0.75, 1, 1][q]); this.detail = [0.6, 1, 1.5, 2.5][q]; this.share = [0.45, 0.8, 1, 1][q]; for (const v of [this.look, this.lookWide]) v?.p.setX(1e9);
   }
   update(camera, dt) {
     const cam = camera.position;
     if (this.time) this.time.value += dt; if (this.led) this.led.offset.x = (this.led.offset.x + dt * 0.03) % 1; this.dome.position.copy(cam); this.dome.position.y = 0;
-    const [a, b] = this.lodD;
-    for (const c of this.chunks) { const d = Math.hypot(c.x - cam.x, c.z - cam.z) - c.r, l = d < a ? 0 : d < b ? 1 : 2; if (l !== c.l) { c.l = l; if (c.lods) c.g.setIndex(c.lods[l]); } c.m.material = d > 88 ? this.farMat : this.terrainMat; }
+    const [a, b] = this.lodD, far = Math.max(b, 88);
+    for (const s of this.slabs) { const on = Math.hypot(s.x - cam.x, s.z - cam.z) - s.r > far; if (on !== s.m.visible) { s.m.visible = on; for (const t of s.tiles) t.m.visible = !on; } }
+    for (const c of this.chunks) { if (!c.m.visible) continue; const d = Math.hypot(c.x - cam.x, c.z - cam.z) - c.r, l = d < a ? 0 : d < b ? 1 : 2; if (l !== c.l) { c.l = l; if (c.lods) c.g.setIndex(c.lods[l]); } c.m.material = d > 88 ? this.farMat : this.terrainMat; }
     if (this.look?.moved(camera)) for (const t of this.thickets) t.update(camera, this.detail);
     if (this.forest && this.lookWide.moved(camera, 5)) this.forest.update(camera, this.share);
     if (this.q) for (const c of this.grassCells) c.im.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < this.grassD + 28;

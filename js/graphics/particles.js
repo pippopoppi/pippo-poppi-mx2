@@ -1,5 +1,7 @@
 import { THREE } from './geo.js';
 import { SURFACES, FX, BIKE as B } from '../config.js';
+import { CLOUD_GLSL } from './sunlight.js';
+import { HDR } from './glow.js';
 import { wetAt } from './wetness.js';
 import { noise } from '../track/trackGenerator.js';
 
@@ -7,9 +9,22 @@ import { noise } from '../track/trackGenerator.js';
  *  Two pools: `puffs` (see-through dust and smoke, lit by the sun) and `bits` (solid clumps and drops, which fall in an arc). Nothing is allocated while riding. */
 const COMMON = `
   attribute vec4 iP, iV, iS, iC; attribute vec3 iG; uniform highp float uT; uniform vec3 uSun, uSunC, uSky, uLow; varying vec2 vQ; varying vec4 vC; varying vec3 vSunV, vSunL, vAmb; varying float vFogD;
-  #ifdef SUN_MAP
-    uniform highp sampler2DShadow sunMap; uniform highp mat4 sunWorld;
-    float sunAt(vec3 p) { vec3 q = (sunWorld * vec4(p, 1.0)).xyz; return any(lessThan(q, vec3(0.002))) || any(greaterThan(q, vec3(0.998))) ? 1.0 : texture(sunMap, q); }
+  ${CLOUD_GLSL}
+  #if defined(SUN_MAP) || defined(CLOUDS)
+    uniform highp mat4 sunWorld;
+    #ifdef SUN_MAP
+      uniform highp sampler2DShadow sunMap;
+    #endif
+    float sunAt(vec3 p) {
+      vec3 q = (sunWorld * vec4(p, 1.0)).xyz; float s = 1.0;
+      #ifdef SUN_MAP
+        if (all(greaterThan(q, vec3(0.002))) && all(lessThan(q, vec3(0.998)))) s = texture(sunMap, q);
+      #endif
+      #ifdef CLOUDS
+        s *= cloudSeen(q.xy);
+      #endif
+      return s;
+    }
   #else
     float sunAt(vec3 p) { return 1.0; }
   #endif
@@ -107,7 +122,7 @@ export class Particles {
     const dyn = (a, k) => new THREE.BufferAttribute(a, k).setUsage(THREE.DynamicDrawUsage);
     const M = this.M = 420; this.mi = 0; this.mp = new Float32Array(M * 18); this.ma = new Float32Array(M * 6);
     const mg = this.mg = new THREE.BufferGeometry(); mg.setAttribute('position', dyn(this.mp, 3)); mg.setAttribute('al', dyn(this.ma, 1));
-    this.marks = new THREE.Mesh(mg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: 'attribute float al; varying float a; void main(){ a = al; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float a; void main(){ gl_FragColor = vec4(0.10, 0.055, 0.03, a); }' }));
+    this.marks = new THREE.Mesh(mg, new THREE.ShaderMaterial({ uniforms: HDR, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: 'attribute float al; varying float a; void main(){ a = al; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float a; uniform float uHdr; void main(){ vec3 c = vec3(0.10, 0.055, 0.03); gl_FragColor = uHdr > 0.5 ? vec4(c * c, 1.0 - pow(1.0 - a, 2.0)) : vec4(c, a); }' }));
     this.marks.frustumCulled = false; scene.add(this.marks); this.last = [null, null]; this.enableMarks = true;
   }
   /** level: 0 off, 1 light, 2 full (FX.levels). quality: 0..2 */
