@@ -163,7 +163,6 @@ export const BIKES = [
 export const RIDERS = [
   { id: 'pro', file: 'rider-pro', name: 'Pro rider', blurb: 'Scanned person in team kit', own: true, rest: { hips: [0, 0.9302, 0], mid: [0, 1.1712, 0], neck: [0, 1.5014, 0], head: [0.0096, 1.6128, 0], clav: [0, 1.4621, 0.0298], shoulder: [0, 1.439, 0.1613], elbow: [0, 1.2259, 0.3744], wrist: [0.095, 1.0819, 0.5184], knuckle: [0.1411, 1.0301, 0.5856], hip: [0, 0.9302, 0.0876], knee: [0.011, 0.5276, 0.0876], ankle: [-0.0192, 0.1238, 0.0901] } },
   { id: 'mx', file: 'rider-mx', name: 'Motocross gear', blurb: 'Jersey and chest guard', rest: { neck: [-0.045, 1.520, 0], hips: [0, 0.985, 0], head: [0, 1.715, 0], shoulder: [-0.045, 1.440, 0.185], elbow: [-0.045, 1.185, 0.285], wrist: [0, 0.985, 0.345], knuckle: [0.029, 0.906, 0.392], hip: [0, 0.950, 0.095], knee: [0.005, 0.565, 0.150], ankle: [-0.03, 0.125, 0.168] } },
-  { id: 'racer', file: 'rider', name: 'Leather jacket', blurb: 'Red and black racer', rest: { neck: [-0.033, 1.523, 0], hips: [0.01, 1.019, 0], head: [0.022, 1.715, 0], shoulder: [-0.038, 1.503, 0.166], elbow: [-0.06, 1.258, 0.31], wrist: [0.031, 1.069, 0.45], knuckle: [0.06, 0.990, 0.497], hip: [0.007, 1.024, 0.095], knee: [0.001, 0.567, 0.125], ankle: [-0.042, 0.126, 0.152] } },
 ];
 /** Bikes and rider, prepared by the Blender scripts in tools/models. Rejects if a file is missing: there is no game without them. */
 export const MODELS = {};

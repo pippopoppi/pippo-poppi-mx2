@@ -1,4 +1,4 @@
-"""Shared by honda.py and racer.py: reading downloaded models into the game's axes, painting textures by 3D position."""
+"""Shared by the bike and rider scripts: reading downloaded models into the game's axes, painting textures by 3D position."""
 import bpy, numpy as np
 from kit import C, col
 

@@ -8,7 +8,7 @@ const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
 // Joint order shared with physics/ragdoll.js
 const HEAD = 0, NECK = 1, HIPS = 2, EL = 3, ER = 4, HL = 5, HR = 6, KL = 7, KR = 8, FL = 9, FR = 10;
 
-// Bones in the order used by tools/models/eric.py, mxrider.py and racer.py (the last four only by eric.py).
+// Bones in the order used by tools/models/eric.py and mxrider.py (the last four only by eric.py).
 const BONES = ['torso', 'pelvis', 'head', 'uaL', 'uaR', 'faL', 'faR', 'haL', 'haR', 'thL', 'thR', 'shL', 'shR', 'ftL', 'ftR', 'spine', 'chest', 'clavL', 'clavR'];
 const v = (x, y, z) => new THREE.Vector3(x, y, z), two = ([x, y, z]) => [v(x, y, -z), v(x, y, z)];
 
