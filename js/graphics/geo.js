@@ -79,7 +79,7 @@ export function plate(pts, d, z, bevel = 0.006) {
 }
 export const mirrorZ = (g) => { const h = (g.index ? g.toNonIndexed() : g.clone()); const p = h.attributes.position, n = h.attributes.normal; for (let i = 0; i < p.count; i++) { p.setZ(i, -p.getZ(i)); n.setZ(i, -n.getZ(i)); } const swap = (a) => { for (let i = 0; i < a.count; i += 3) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i); a.setXYZ(i, a.getX(i + 1), a.getY(i + 1), a.getZ(i + 1)); a.setXYZ(i + 1, x, y, z); } }; swap(p); swap(n); return h; };
 export function canvasTexture(w, h, draw) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d', { willReadFrequently: true }), w, h);   // CPU canvas: a precaution, a banner was once seen partly black
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 export { THREE };

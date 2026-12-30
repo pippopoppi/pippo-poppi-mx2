@@ -1,0 +1,15 @@
+// back plate and number: colours (see-through elsewhere) and relief. 1024 px = 0.60 m, seen from behind: left of the picture = the rider's left
+const s=require(require('path').resolve(process.argv[2],'sharp'));
+const plate='M352 120 C420 96 604 96 672 120 C716 150 742 210 738 300 C734 390 700 470 640 520 C600 552 424 552 384 520 C324 470 290 390 286 300 C282 210 308 150 352 120Z';
+const inner='M392 168 C450 150 574 150 632 168 C664 196 684 240 680 306 C676 376 650 436 606 474 C570 500 454 500 418 474 C374 436 348 376 344 306 C340 240 360 196 392 168Z';
+const vents=[0,1,2].map(i=>`<path d="M${392+i*8} ${250+i*62} l70 24 v26 l-66 -22z M${632-i*8} ${250+i*62} l-70 24 v26 l66 -22z"/>`).join('');
+const spine=[0,1,2,3].map(i=>`<rect x="488" y="${196+i*70}" width="48" height="52" rx="12"/>`).join('');
+const num=(f)=>`<text x="512" y="850" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-style="italic" font-size="250" letter-spacing="-10" ${f}>77</text>`;
+const name=(f)=>`<text x="512" y="640" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-style="italic" font-size="70" letter-spacing="2" ${f}>PIPPO</text>`;
+const col=`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f4f6"/><stop offset="1" stop-color="#c9d0d6"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="9"/></filter></defs>
+<g transform="translate(512 0) scale(1.22 1) translate(-512 0)"><path d="${plate}" fill="#0c1a12" opacity=".45" filter="url(#b)" transform="translate(0 10)"/>
+<path d="M300 180 L200 60 L250 30 L372 130Z M724 180 L824 60 L774 30 L652 130Z" fill="#25282b"/><path d="M0 418 H300 L312 480 H0Z M1024 418 H724 L712 480 H1024Z" fill="#25282b"/><path d="M0 426 H298 M1024 426 H726" stroke="#4a5055" stroke-width="4"/>
+<path d="${plate}" fill="#3a4045"/><path d="${plate}" fill="url(#p)" transform="translate(512 320) scale(.955) translate(-512 -320)"/><path d="${inner}" fill="#e6eaed" stroke="#8d979f" stroke-width="5"/><g fill="#2b3035">${vents}</g><g fill="#c3cbd1" stroke="#7d878f" stroke-width="4">${spine}</g>
+</g>${name('fill="#f4f6f4"')}${num('fill="#f4f6f4" stroke="#12301d" stroke-width="16" paint-order="stroke"')}</svg>`;
+const rel=`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><defs><filter id="f"><feGaussianBlur stdDeviation="3"/></filter><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.016" numOctaves="3" seed="4"/><feColorMatrix values="0 0 0 0 .3  0 0 0 0 .3  0 0 0 0 .3  1.6 0 0 0 -.55"/></filter></defs><rect width="1024" height="1024" fill="#303030"/><rect width="1024" height="1024" filter="url(#n)"/><g filter="url(#f)" transform="translate(512 0) scale(1.22 1) translate(-512 0)"><path d="M0 418 H300 L312 480 H0Z M1024 418 H724 L712 480 H1024Z" fill="#6a6a6a"/><path d="${plate}" fill="#a0a0a0"/><path d="${inner}" fill="#c4c4c4"/><g fill="#707070">${vents}</g><g fill="#eee">${spine}</g></g></svg>`;
+Promise.all([s(Buffer.from(col)).png().toFile('back.png'),s(Buffer.from(rel)).removeAlpha().png().toFile('backh.png')]);

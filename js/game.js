@@ -3,8 +3,9 @@ import { CRASH } from './config.js';
 import { World } from './physics/world.js';
 import { Colliders } from './physics/bike.js';
 import { buildCircuit, buildTraining } from './track/trackGenerator.js';
-import { CIRCUIT, TRAINING } from './track/trackDefinition.js';
+import { CIRCUITS, TRAINING } from './track/trackDefinition.js';
 import { Environment, SUN } from './graphics/environment.js';
+import { loadBike, loadRider, loadTheme } from './graphics/assets.js';
 import { MotorcycleModel } from './graphics/motorcycleModel.js';
 import { RiderModel } from './graphics/riderModel.js';
 import { Particles } from './graphics/particles.js';
@@ -22,28 +23,34 @@ export class Game {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = true;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 2, 0.12, 1100);
-    this.env = new Environment(this.scene); const pm = new THREE.PMREMGenerator(r), es = new THREE.Scene();
-    es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 16, 12), new THREE.MeshBasicMaterial({ map: this.env.dome.material.map, side: THREE.BackSide })));
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(45, 20), new THREE.MeshBasicMaterial({ color: 0x8a6446 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -3; es.add(floor);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 12, 9) })); lamp.position.copy(SUN).multiplyScalar(40); es.add(lamp); this.envMap = pm.fromScene(es, 0.03).texture; pm.dispose();
-    this.bikeModel = new MotorcycleModel(this.envMap); this.rider = new RiderModel(this.envMap); this.scene.add(this.bikeModel.root, this.rider.root);
+    this.env = new Environment(this.scene); const es = this.mirror = new THREE.Scene(); this.shine = {};
+    const sky = this.env.dome.clone(); sky.scale.setScalar(50 / 900); es.add(sky);
+    const floor = this.mirrorFloor = new THREE.Mesh(new THREE.CircleGeometry(45, 20), new THREE.MeshBasicMaterial({ color: 0x8a6446 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -3; es.add(floor);
+    const lamp = this.lamp = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 12, 9) })); es.add(lamp); this.reflect();
+    this.bikes = {}; this.bikeModel = this.bikes[this.settings.bike] = new MotorcycleModel(this.envMap, this.settings.bike); this.riders = {}; this.rider = this.riders[this.settings.rider] = new RiderModel(this.envMap, this.settings.rider); this.scene.add(this.bikeModel.root, this.rider.root);
     this.particles = new Particles(this.scene); this.rig = new CameraRig(this.camera); this.audio = new Audio();
     this.blob = this.makeBlob(); this.scene.add(this.blob); const sh = this.env.sun.shadow; sh.camera.left = sh.camera.bottom = -3.4; sh.camera.right = sh.camera.top = 3.4; sh.camera.near = 5; sh.camera.far = 60; sh.bias = -0.0006; sh.normalBias = 0.015;
     this.input = new Input(this.settings); this.ui = new UI(this.settings, (k) => this.apply(k)); this.bindings();
     this.fps = 60; this.res = 1; this.slowT = 0; this.fastT = 0; this.shadowDist = 0;
-    this.select('circuit'); for (const k of ['quality', 'camera', 'volume', 'marks']) this.apply(k);
+    this.select(this.settings.track); for (const k of ['quality', 'camera', 'volume', 'marks']) this.apply(k);
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); this.resize();
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'play') this.pause(); this.audio.suspend(); } else { this.lastT = 0; if (this.audio.ctx) this.audio.resume(); } });
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (this.state === 'play') this.pause(); }); canvas.addEventListener('webglcontextrestored', () => this.select(this.track.kind, true));
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (this.state === 'play') this.pause(); }); canvas.addEventListener('webglcontextrestored', () => this.select(this.track.id, true));
     this.ui.screen('menu'); this.lastT = 0; this.frame = this.frame.bind(this); requestAnimationFrame(this.frame);
+  }
+  /** What shiny parts mirror: the sky, ground and sun of the track. One picture per mood, made once. */
+  reflect() {
+    const e = this.env, k = e.moodName || 'day';
+    if (!this.shine[k]) { const pm = new THREE.PMREMGenerator(this.renderer), night = e.now?.night; this.mirror.children[0].rotation.copy(e.dome.rotation); this.mirrorFloor.material.color.set(e.hemi.groundColor); this.lamp.position.copy(SUN).multiplyScalar(40); this.lamp.material.color.setRGB(14, 12, 9).multiplyScalar(night ? 0.7 : 1); this.shine[k] = pm.fromScene(this.mirror, 0.03).texture; pm.dispose(); }
+    this.envMap = this.shine[k]; for (const m of [...Object.values(this.bikes || {}), ...Object.values(this.riders || {})]) m.root.traverse((o) => { if (o.material?.envMap) o.material.envMap = this.envMap; });
   }
   makeBlob() { const g = new THREE.PlaneGeometry(2.3, 0.85).rotateX(-Math.PI / 2); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(0,0,0,.62)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, fog: false })); }
 
   bindings() {
     const on = (id, f) => $(id).addEventListener('click', f), I = this.input;
-    on('btnRide', () => this.start('circuit')); on('btnTraining', () => this.start('training')); on('btnSettings', () => this.openSettings('menu')); on('btnResume', () => this.resume()); on('btnRestart', () => { this.toStart(); this.resume(); }); on('btnSettings2', () => this.openSettings('pause')); on('btnMenu', () => this.menu()); on('btnBack', () => this.closeSettings());
+    on('btnRide', () => this.start(this.settings.track)); on('btnTraining', () => this.start('training')); on('btnSettings', () => this.openSettings('menu')); on('btnResume', () => this.resume()); on('btnRestart', () => { this.toStart(); this.resume(); }); on('btnSettings2', () => this.openSettings('pause')); on('btnMenu', () => this.menu()); on('btnHome', () => this.menu()); on('btnBack', () => this.closeSettings());
     on('btnMute', () => { this.settings.muted = !this.settings.muted; saveSettings(this.settings); this.apply('muted'); this.ui.refresh(); });
-    on('btnReset2', () => { const { best, bestSplits } = this.settings; Object.assign(this.settings, DEFAULTS, { best, bestSplits, seen: true }); saveSettings(this.settings); this.ui.refresh(); this.ui.layout(); for (const k of ['help', 'quality', 'camera', 'volume', 'marks']) this.apply(k); });
+    on('btnReset2', () => { const { bike, rider, track, bests } = this.settings; Object.assign(this.settings, DEFAULTS, { bike, rider, track, bests, seen: true }); saveSettings(this.settings); this.ui.refresh(); this.ui.layout(); for (const k of ['help', 'quality', 'camera', 'volume', 'marks']) this.apply(k); });
     document.addEventListener('pointerdown', (e) => { if (this.state === 'play' && this.world.bike.crashed && this.world.t.crash > 0.5 && !e.target.closest('#top')) this.respawn(); });
     I.bind('reset', () => { if (this.state === 'play') this.respawn(); });
     I.bind('camera', () => { if (this.state !== 'play') return; this.rig.next(); this.settings.camera = this.rig.mode; saveSettings(this.settings); this.ui.refresh(); this.ui.delta(CAMERAS[this.rig.mode], null); });
@@ -52,24 +59,42 @@ export class Game {
   apply(k) {
     const s = this.settings; if (this.world && (k === 'help' || k === 'flips')) { this.world.setHelp(s.help, s.flips); $('assistTag').textContent = { easy: 'Easy', normal: 'Normal', pro: 'Pro' }[s.help]; }
     if (k === 'quality' || k === 'shadows') { this.env.setQuality(s.quality); this.particles.limit = [140, 280, 420][s.quality]; const on = s.shadows && s.quality > 0; this.renderer.shadowMap.enabled = on; this.env.sun.castShadow = on; const z = s.quality === 2 ? 2048 : 1024, sh = this.env.sun.shadow; if (sh.mapSize.x !== z) { sh.mapSize.set(z, z); sh.map?.dispose(); sh.map = null; } this.blob.visible = !on; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); this.res = 1; this.resize(); }
-    if (k === 'camera') { this.rig.mode = s.camera; this.rig.snap = true; } if (k === 'volume' || k === 'muted') { this.audio.volume = s.volume; this.audio.muted = s.muted; $('btnMute').textContent = s.muted ? 'Sound off' : 'Sound on'; } if (k === 'marks') { this.particles.enableMarks = s.marks; this.particles.clear(); }
+    if (k === 'bike') this.wear(s.bike); if (k === 'rider') this.dressUp(s.rider); if (k === 'track') this.visit(s.track); if (k === 'camera') { this.rig.mode = s.camera; this.rig.snap = true; } if (k === 'volume' || k === 'muted') { this.audio.volume = s.volume; this.audio.muted = s.muted; $('btnMute').textContent = s.muted ? 'Sound off' : 'Sound on'; } if (k === 'marks') { this.particles.enableMarks = s.marks; this.particles.clear(); }
   }
   resize() { const w = innerWidth, h = innerHeight, cap = [1.25, 2, 2.5][this.settings.quality]; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, cap) * this.res); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.particles.mat.uniforms.h.value = h * this.renderer.getPixelRatio(); }
 
   // ------------------------------------------------------------------ tracks and riding
-  select(kind, force) {
-    if (this.track?.kind === kind && !force) return; this.track = this.tracks[kind] ||= kind === 'circuit' ? buildCircuit(CIRCUIT) : buildTraining(TRAINING);
-    this.world = new World(this.track); this.world.onStep = (w, dt) => this.step(w, dt); this.apply('help'); this.env.load(this.track, this.settings.quality); this.world.sim.colliders = new Colliders(this.env.trunks); this.toStart();
+  select(id, force) {
+    if (this.track?.id === id && !force) return; const def = CIRCUITS.find((c) => c.id === id); this.track = this.tracks[id] ||= def ? buildCircuit(def) : buildTraining(TRAINING);
+    this.world = new World(this.track); this.world.onStep = (w, dt) => this.step(w, dt); this.apply('help'); this.env.load(this.track, this.settings.quality); this.reflect(); this.world.sim.colliders = new Colliders(this.env.trunks); this.toStart();
   }
   toStart() { const t = this.track; if (t.kind === 'circuit') { const L = t.line, i = t.start; this.place(L.x[i], L.z[i], t.heading(i)); } else this.place(...t.start); this.resetLap(); this.lastS = 0; }
   place(x, z, h, v = 0) { this.world.spawn(x, z, h, v); this.rig.snap = true; this.particles.clear(); this.ui.message(''); this.safe = [x, z, h]; this.hist = []; this.histT = 0; this.offT = 0; }
   respawn() { const t = this.track; if (t.kind === 'circuit') { const i = t.safeBefore(this.lastS); this.place(t.line.x[i], t.line.z[i], t.heading(i), 6); this.lastS = i * t.line.ds; } else { const p = this.hist[0] || this.safe; this.place(...p, 3); } }
-  start(kind) { this.audio.unlock(); this.fullscreen(); this.loading(kind !== this.track.kind, () => { this.select(kind); this.toStart(); this.resume(); }); }
-  loading(show, f) { if (!show) return f(); $('loading').hidden = false; setTimeout(() => { f(); $('loading').hidden = true; }, 40); }
+  /** Put the chosen bike under the rider, fetching its file the first time. If that fails, the old one stays. */
+  async wear(id) {
+    const old = this.bikeModel;
+    if (!this.bikes[id]) { this.ui.picked('bike'); try { await loadBike(id); } catch (e) { console.error(e); if (this.settings.bike === id) { this.settings.bike = Object.keys(this.bikes).find((k) => this.bikes[k] === this.bikeModel); saveSettings(this.settings); this.ui.picked(); $('bikeNote').textContent = 'That bike did not load. Check your connection'; } return; } }
+    if (this.settings.bike !== id) return;    // somebody has already picked another one
+    this.bikeModel = this.bikes[id] ||= new MotorcycleModel(this.envMap, id); if (this.bikeModel !== old) { this.scene.remove(old.root); this.scene.add(this.bikeModel.root); } this.ui.picked();
+  }
+  /** The same for the rider's clothes. */
+  async dressUp(id) {
+    const old = this.rider; if (!this.riders[id]) { this.ui.picked('rider'); try { await loadRider(id); } catch (e) { console.error(e); if (this.settings.rider === id) { this.settings.rider = Object.keys(this.riders).find((k) => this.riders[k] === this.rider); saveSettings(this.settings); this.ui.picked(); $('riderNote').textContent = 'Did not load. Check your connection'; } return; } }
+    if (this.settings.rider !== id) return; this.rider = this.riders[id] ||= new RiderModel(this.envMap, id); if (this.rider !== old) { this.scene.remove(old.root); this.scene.add(this.rider.root); } this.ui.picked();
+  }
+  /** Shows the picked track behind the menu, once the player stops clicking through the list. */
+  visit(id) {
+    clearTimeout(this.visitT); if (this.track.id === id) return this.ui.picked();
+    this.visitT = setTimeout(async () => { this.ui.picked('track'); await loadTheme(CIRCUITS.find((c) => c.id === id)?.theme); setTimeout(() => { if (this.state === 'menu' && this.settings.track === id) { this.select(id); this.lastT = 0; } this.ui.picked(); }, 30); }, 350);
+  }
+  start(id) {
+    clearTimeout(this.visitT); this.audio.unlock(); this.fullscreen(); this.loading(id !== this.track.id, CIRCUITS.find((c) => c.id === id)?.theme, () => { this.select(id); this.toStart(); this.resume(); }); }
+  loading(show, theme, f) { if (!show) return f(); $('loading').hidden = false; loadTheme(theme).then(() => setTimeout(() => { f(); $('loading').hidden = true; }, 40)); }
   fullscreen() { const e = document.documentElement; if (matchMedia('(pointer: coarse)').matches && e.requestFullscreen && !document.fullscreenElement) e.requestFullscreen().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); }
   resume() { this.audio.unlock(); this.state = 'play'; this.input.release(); this.input.enabled = true; this.ui.screen('play'); this.lastT = 0; this.world.acc = 0; this.hint(); }
   pause() { this.state = 'pause'; this.input.enabled = false; this.input.release(); this.ui.screen('pause'); }
-  menu() { this.state = 'menu'; this.input.enabled = false; this.ui.screen('menu'); this.toStart(); }
+  menu() { this.state = 'menu'; this.input.enabled = false; this.input.release(); this.ui.screen('menu'); this.ui.picked(); if (this.track.kind === 'circuit') this.toStart(); else this.visit(this.settings.track); }
   openSettings(from) { this.back = from; this.state = 'settings'; this.ui.refresh(); this.ui.screen('settings'); }
   closeSettings() { this.state = this.back; this.ui.screen(this.back); }
 
@@ -94,10 +119,10 @@ export class Game {
   }
   line() {
     const s = this.settings, L = this.lapTime;
-    if (L !== null && this.next === SPLITS && !this.cut) { const best = s.best, rec = best === null || L < best; if (rec) { s.best = L; s.bestSplits = [...this.splits]; saveSettings(s); } this.ui.delta(`${fmt(L)}${best === null ? '' : `  ${L < best ? '−' : '+'}${Math.abs(L - best).toFixed(2)}`}`, rec); this.audio.beep(rec ? 1320 : 880); this.lastLap = L; } else this.audio.beep(660);
+    if (L !== null && this.next === SPLITS && !this.cut) { const best = s.bests[this.track.id]?.t ?? null, rec = best === null || L < best; if (rec) { s.bests[this.track.id] = { t: L, v: this.track.def.version || 1, splits: [...this.splits] }; saveSettings(s); this.ui.picked(); } this.ui.delta(`${fmt(L)}${best === null ? '' : `  ${L < best ? '−' : '+'}${Math.abs(L - best).toFixed(2)}`}`, rec); this.audio.beep(rec ? 1320 : 880); this.lastLap = L; } else this.audio.beep(660);
     this.lapTime = 0; this.next = 1; this.splits = []; this.cut = false;
   }
-  split(g) { this.splits[g] = this.lapTime; this.next = g + 1; const b = this.settings.bestSplits?.[g]; if (b) { const d = this.lapTime - b; this.ui.delta(`${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`, d < 0); } }
+  split(g) { this.splits[g] = this.lapTime; this.next = g + 1; const b = this.settings.bests[this.track.id]?.splits[g]; if (b) { const d = this.lapTime - b; this.ui.delta(`${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`, d < 0); } }
 
   events() {
     const w = this.world, b = w.bike, A = this.audio;
@@ -109,6 +134,7 @@ export class Game {
       else if (e.type === 'nan') { this.ui.delta('Physics reset', null); this.world.bad = false; this.respawn(); }
     } w.events.length = 0;
     if (b.crashed && w.t.crash > CRASH.respawnDelay) this.respawn(); if (!this.track.terrain.inside(b.pos[0], b.pos[2], 7) || this.offT > 6) this.respawn();
+    const T = this.track.terrain; if (!b.crashed && b.airTime === 0 && (this.track.pit?.(b.pos[0], b.pos[2]) || (T.sea !== undefined && T.height(b.pos[0], b.pos[2]) < T.sea - 1.1))) { this.respawn(); this.ui.delta(this.track.def.sea === undefined && T.sea === undefined ? 'Into the ravine!' : 'Too deep!', false); }
   }
 
   // ------------------------------------------------------------------ frame

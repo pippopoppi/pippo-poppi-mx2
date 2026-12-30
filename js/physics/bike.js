@@ -220,7 +220,7 @@ export class Bike {
     for (const o of this.colliders.near(this.x, this.z)) {
       const dx = this.x - o.x, dz = this.z - o.z, R = o.r + 0.42, d2 = dx * dx + dz * dz; if (d2 > R * R || this.y - COM_H - this.terrain.height(o.x, o.z) > o.h) continue;
       const d = Math.sqrt(d2) || 0.01, ux = dx / d, uz = dz / d, vn = this.vx * ux + this.vz * uz; this.x = o.x + ux * R; this.z = o.z + uz * R; if (vn >= 0) continue;
-      this.vx -= ux * vn * 1.25; this.vz -= uz * vn * 1.25; if (vn < -1.5) this.events.push({ type: 'bump', v: -vn }); if (vn < -10.5) this.crash('Hit a tree'); else if (vn < -4) this.wobble = Math.max(this.wobble, 0.35);
+      this.vx -= ux * vn * 1.25; this.vz -= uz * vn * 1.25; if (vn < -1.5) this.events.push({ type: 'bump', v: -vn }); if (vn < -10.5) this.crash(o.what || 'Hit a tree'); else if (vn < -4) this.wobble = Math.max(this.wobble, 0.35);
     }
   }
   /** Riderless bike slides to a stop on its side. */

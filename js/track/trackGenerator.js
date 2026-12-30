@@ -10,6 +10,12 @@ export function noise(x, z) {
   return (p + (q - p) * u + (r - p) * v + (p - q - r + s) * u * v) * 2 - 1;
 }
 
+/** 0..1, sharp crests: mountain ridges and dunes. */
+export const ridge = (x, z) => { const a = 1 - Math.abs(noise(x, z)), b = 1 - Math.abs(noise(x * 2.1 + 17, z * 2.1)); return a * a * (0.72 + 0.28 * b); };
+/** Metres past the waterline (+ = in the sea), for land.sea = z of the shore. The sea lies to the south, its level is 0. */
+export const offshore = (land, x, z) => z - land.sea - 6 * noise(x / 45, 3.3) - 2 * noise(x / 17, 8.1);
+const seabed = (d) => (d < 0 ? Math.min(1.6, -d * 0.055) : Math.max(-4.5, -d * 0.06));
+
 /** Closed centripetal-like Catmull-Rom through the control points, resampled uniformly and smoothed. */
 export function buildCenterline(points, ds = 0.5) {
   const n = points.length, raw = [];
@@ -72,6 +78,16 @@ export const PROFILE = {
       return base * (1 - 0.72 * Math.pow(Math.sin(Math.PI * t), 1.2));
     },
   },
+  triple: {      // like a double, with a third, lower hump in the middle of the gap
+    len: (f) => f.up + f.gap + f.down,
+    h: (f, u) => {
+      if (u < f.up) return ramp(u, f.up, f.h);
+      if (u > f.up + f.gap) return land(u - f.up - f.gap, f.down, f.h2);
+      const t = (u - f.up) / f.gap, base = f.h + (f.h2 - f.h) * t;
+      return base * (1 - 0.62 * Math.pow(Math.abs(Math.sin(2 * Math.PI * t)), 1.2) - 0.18 * Math.sin(Math.PI * t));
+    },
+  },
+  dip: { len: (f) => f.len, h: (f, u) => -f.h * 0.5 * (1 - Math.cos(2 * Math.PI * u / f.len)) },
   rollers: { len: (f) => f.len * f.n, h: (f, u) => f.h * 0.5 * (1 - Math.cos(2 * Math.PI * u / f.len)) },
   whoops: { len: (f) => f.len * f.n, h: (f, u) => f.h * 0.5 * (1 - Math.cos(2 * Math.PI * u / f.len)) },
   bumps: { len: (f) => f.len * f.n, h: (f, u) => f.h * 0.5 * (1 - Math.cos(2 * Math.PI * u / f.len)) * smooth(0, 5, u) },
@@ -93,6 +109,12 @@ export function buildCircuit(def) {
   }
   for (const q of def.surfaces) { const c = nearestIndex(L, ...q.at), half = Math.round(q.half / L.ds); for (let k = -half; k <= half; k++) surf[(c + k + N) % N] = q.surf; }
 
+  const rocky = new Float32Array(N); for (const q of def.rocks || []) { const c = nearestIndex(L, ...q.at), half = q.half / L.ds; for (let k = -Math.ceil(half); k <= half; k++) rocky[(c + k + N) % N] = q.h * smooth(1, 0.8, Math.abs(k) / half); }
+  const land = def.land || {}, ravine = (x, z) => {
+    let c = 0; for (const { a, b, half, depth } of land.ravines || []) { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < half) c = Math.max(c, depth * (1 - smooth(0.45, 1, d / half))); } return c;
+  };
+  if (def.rocks) T.rough = new Float32Array(T.h.length); if (land.sea !== undefined) T.sea = 0;
+
   // --- nearest centreline point for every node close to the track --------------------------------
   const { nx, nz, cell } = T, R = 13, best = new Float32Array(nx * nz).fill(1e9), rc = Math.ceil(R / cell);
   for (let i = 0; i < N; i++) {
@@ -109,21 +131,30 @@ export function buildCircuit(def) {
     }
   }
   // --- background: inverse-distance blend of the track elevation on a coarse grid + rolling hills ----
-  const G = 4, gx = Math.ceil((T.x1 - T.x0) / G) + 2, gz = Math.ceil((T.z1 - T.z0) / G) + 2, field = new Float32Array(gx * gz);
+  const G = 4, gx = Math.ceil((T.x1 - T.x0) / G) + 2, gz = Math.ceil((T.z1 - T.z0) / G) + 2, field = new Float32Array(gx * gz), away = new Float32Array(gx * gz);
   for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) {
     const x = T.x0 + i * G, z = T.z0 + j * G; let a = 0, w = 0, dm = 1e9;
     for (let k = 0; k < N; k += 6) { const d = (L.x[k] - x) ** 2 + (L.z[k] - z) ** 2 + 6; const q = 1 / (d * d); a += L.y[k] * q; w += q; if (d < dm) dm = d; }
-    const d = Math.sqrt(dm);
+    const d = away[j * gx + i] = Math.sqrt(dm);
+    if (land.flat) { field[j * gx + i] = a / w - 0.06; continue; }
     const out = smooth(16, 60, d);
-    field[j * gx + i] = a / w - 0.10 + out * (2.4 * noise(x / 38, z / 38) + 1.2) + smooth(25, 70, d) * 4.5 * (0.6 + 0.6 * noise(x / 60 + 9, z / 60));
+    field[j * gx + i] = a / w - 0.10 + out * (2.4 * noise(x / 38, z / 38) + 1.2) + smooth(25, 70, d) * (land.rise ?? 4.5) * (0.6 + 0.6 * noise(x / 60 + 9, z / 60));
+    if (land.ridges) field[j * gx + i] += smooth(7, 48, d) * land.ridges[0] * (ridge(x / land.ridges[1], z / land.ridges[1]) - 0.35);
+    for (const [px, pz, h, r] of land.peaks || []) field[j * gx + i] += smooth(6, 34, d) * h * smooth(r, 0, Math.hypot(x - px, z - pz));
+    if (land.sea !== undefined) { const o = offshore(land, x, z); field[j * gx + i] += (seabed(o) - field[j * gx + i]) * smooth(-30, -8, o); }
   }
-  const sampleField = (x, z) => {
+  const sampleField = (x, z, field) => {
     const u = (x - T.x0) / G, v = (z - T.z0) / G, i = Math.min(gx - 2, Math.floor(u)), j = Math.min(gz - 2, Math.floor(v)), a = smooth(0, 1, u - i), b = smooth(0, 1, v - j), k = j * gx + i;
     return (field[k] * (1 - a) + field[k + 1] * a) * (1 - b) + (field[k + gx] * (1 - a) + field[k + gx + 1] * a) * b;
   };
+  /** Flat-topped rocks with steep sides, in two steps. */
+  const mesa = (x, z) => {
+    if (!land.mesas) return 0; const [h, size] = land.mesas, d = sampleField(x, z, away) + 2.2 * noise(x / 7, z / 7); if (d < 10) return 0;
+    const v = 0.5 + 0.5 * noise(x / size + 4, z / size) + 0.14 * noise(x / 13, z / 13), t = Math.min(smooth(0.40, 0.47, v), smooth(10.5, 14, d)), u = Math.min(smooth(0.55, 0.61, v), smooth(17, 21, d)); return h * (0.55 * t + 0.45 * u) + 0.5 * t * noise(x / 4, z / 4);
+  };
   for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k++) {
     const x = T.x0 + i * cell, z = T.z0 + j * cell;
-    const bg = sampleField(x, z) + 0.05 * noise(x / 2.3, z / 2.3) + 0.02 * noise(x / 0.9, z / 0.9);
+    const bg = sampleField(x, z, field) + mesa(x, z) + 0.05 * noise(x / 2.3, z / 2.3) + 0.02 * noise(x / 0.9, z / 0.9) + (land.crag ? land.crag * (ridge(x / 9, z / 9) - 0.5) : 0) - ravine(x, z);
     if (T.s[k] < 0) { T.h[k] = bg; continue; }
     const fi = T.s[k] / L.ds, i0 = Math.floor(fi) % N, i1 = (i0 + 1) % N, t = fi - Math.floor(fi);
     const y = L.y[i0] + (L.y[i1] - L.y[i0]) * t, w2 = (L.w[i0] + (L.w[i1] - L.w[i0]) * t) / 2, bm = berm[i0] + (berm[i1] - berm[i0]) * t;
@@ -131,9 +162,10 @@ export function buildCircuit(def) {
     T.edge[k] = e;
     let h = y + featureAt(T.s[k]) * (1 - smooth(-0.2, 2.6, e));
     if (bm !== 0 && d * bm > 0) h += Math.abs(bm) * (e < 0 ? Math.pow(ad / w2, 2.2) : 1 - smooth(0.3, 4.2, e));
-    h += 0.006 * noise(x / 1.1, z / 1.1);
+    h += 0.006 * noise(x / 1.1, z / 1.1) - ravine(x, z);
+    if (rocky[i0]) { T.rough[k] = rocky[i0]; h += rocky[i0] * smooth(0.05, 0.62, noise(x / 1.35 + 31, z / 1.35)) * (1 - smooth(-0.4, 1.6, e)); }
     T.h[k] = h + (bg - h) * smooth(0.6, 6.5, e);
-    T.surf[k] = e > 0.7 ? 2 : surf[i0] ? surf[i0] : e > -1.1 ? 1 : 0;
+    T.surf[k] = e > 0.7 ? 2 : surf[i0] ? surf[i0] : def.ground ? def.ground : e > -1.1 ? 1 : 0;
   }
   // --- safe respawn points: straight, flat, with run-up before the next obstacle -----------------
   const safe = [];
@@ -143,8 +175,9 @@ export function buildCircuit(def) {
     if (ok) safe.push(i);
   }
   return {
-    kind: 'circuit', name: def.name, terrain: T, line: L, features, safe, def, featureAt,
-    start: nearestIndex(L, ...def.start), finish: nearestIndex(L, ...def.finish) * L.ds,
+    kind: 'circuit', id: def.id, name: def.name, terrain: T, line: L, features, safe, def, featureAt,
+    start: nearestIndex(L, ...def.start), pit: (x, z) => ravine(x, z) > 2.5,   // down in a ravine: no way out
+    finish: nearestIndex(L, ...def.finish) * L.ds,
     /** Heading angle (yaw) of the centreline at sample i. */
     heading: (i) => Math.atan2(-L.tz[i], L.tx[i]),
     safeBefore(s) { let b = safe[safe.length - 1], bd = 1e9; for (const i of safe) { let d = s - i * L.ds; if (d < 0) d += len; if (d < bd) { bd = d; b = i; } } return b; },
@@ -168,5 +201,5 @@ export function buildTraining(def) {
     T.h[k] = h + smooth(0, 30, far) * (2.5 + 2 * noise(x / 25, z / 25)) + (e > 1 ? 0.03 * noise(x / 1.4, z / 1.4) : 0.004 * noise(x, z));
     T.surf[k] = surf; T.edge[k] = e;
   }
-  return { kind: 'training', name: def.name, terrain: T, def, features: [], start: def.start };
+  return { kind: 'training', id: 'training', name: def.name, terrain: T, def, features: [], start: def.start };
 }

@@ -44,17 +44,30 @@
     <div id="pedJump" class="pedal">JUMP</div><div id="pedBrake" class="pedal">BRAKE</div><div id="pedGas" class="pedal">GAS</div>
   </div>
   <div id="top">
-    <button id="btnReset" type="button">Reset</button><button id="btnCam" type="button">Camera</button><button id="btnPause" type="button">Pause</button>
+    <button id="btnHome" type="button">Menu</button><button id="btnReset" type="button">Reset</button><button id="btnCam" type="button">Camera</button><button id="btnPause" type="button">Pause</button>
   </div>
 </div>
 
 <main id="menu" class="screen">
   <div class="side">
     <h1><span>PIPPO POPPI</span>MX 2</h1>
-    <p>Steer with one thumb. Gas, brake and jump with the other.</p>
-    <button id="btnRide" class="go" type="button">Ride the circuit</button>
-    <button id="btnTraining" type="button">Training area</button>
-    <button id="btnSettings" type="button">Settings</button>
+    <div class="pick" role="group" aria-label="Track">
+      <button id="trackPrev" type="button" aria-label="Previous track">&#8249;</button>
+      <svg id="trackMap" aria-hidden="true"><path/></svg><div aria-live="polite"><b id="trackName"></b><small id="trackNote"></small></div>
+      <button id="trackNext" type="button" aria-label="Next track">&#8250;</button>
+    </div>
+    <div class="pick" role="group" aria-label="Bike">
+      <button id="bikePrev" type="button" aria-label="Previous bike">&#8249;</button>
+      <div aria-live="polite"><b id="bikeName"></b><small id="bikeNote"></small></div>
+      <button id="bikeNext" type="button" aria-label="Next bike">&#8250;</button>
+    </div>
+    <div class="pick" role="group" aria-label="Rider">
+      <button id="riderPrev" type="button" aria-label="Previous rider">&#8249;</button>
+      <div aria-live="polite"><b id="riderName"></b><small id="riderNote"></small></div>
+      <button id="riderNext" type="button" aria-label="Next rider">&#8250;</button>
+    </div>
+    <button id="btnRide" class="go" type="button">Ride</button>
+    <div class="two"><button id="btnTraining" type="button">Training area</button><button id="btnSettings" type="button">Settings</button></div>
     <p class="note"><span id="assistTag"></span> help<span id="visits" hidden></span></p>
   </div>
 </main>
