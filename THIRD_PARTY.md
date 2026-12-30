@@ -52,11 +52,12 @@ The skies of the tracks are from [Poly Haven](https://polyhaven.com/hdris), CC0:
 
 ## Bike and rider models
 
-All licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed for this game: simplified, combined into one rider, sleeves made slimmer, knee guards replaced, gloves added, made movable. Colours and graphics are the authors' own, except on the white bike.
+All licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed for this game: simplified, combined into one rider, sleeves made slimmer, knee guards replaced, gloves added, made movable. Colours and graphics are the authors' own, except on the white, green and yellow bikes.
 
 - Red bike: based on ["(FREE) Honda CRF 450"](https://sketchfab.com/3d-models/free-honda-crf-450-c80f0e732e844580af412958c9d67315) by Jacobdesigns.
 - Blue bike: based on ["2022 Yamaha YZ450F"](https://sketchfab.com/3d-models/2022-yamaha-yz450f-dfff1637219f44d6bfa3ed3c9708d523) by Res1n.
 - Orange bike: based on ["Realistic KTM Dirt Bike v2 (Game Ready Low Poly)"](https://sketchfab.com/3d-models/realistic-ktm-dirt-bike-v2-game-ready-low-poly-4b513038dad44d4e814010f1b0424b33) by Octane. Stand removed, stood upright, bars straightened.
+- Green and yellow bikes: the red bike's model by Jacobdesigns, with new colours and lettering made for this game (`tools/models/repaint.py`).
 - White bike: the same model by Octane, with new white, yellow and blue graphics made for this game.
 - Helmet: based on ["off road helmet"](https://sketchfab.com/3d-models/off-road-helmet-c9d968e024b749a7a9d0e257277a2d5c) by Pieter Ferreira.
 - Boots: based on ["Moto GP Rider Shoe"](https://sketchfab.com/3d-models/moto-gp-rider-shoe-c75a871c38054f31bcb256bbd42342ea) by Shyam Deep Rudrala.

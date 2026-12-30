@@ -5,6 +5,7 @@ import { CIRCUITS, TRAINING } from '../js/track/trackDefinition.js';
 import { World } from '../js/physics/world.js';
 import { Driver } from '../js/driver.js';
 import { G } from '../js/physics/bike.js';
+import { GARAGE } from '../js/config.js';
 if (!process.argv[2]) {
   const jobs = CIRCUITS.flatMap((d) => ['a', 'b', 'c'].map((p) => [p, d.id])), out = []; let next = 0, failed = 0;
   const work = async () => { while (next < jobs.length) { const n = next++; let t = ''; const code = await new Promise((k) => { const q = spawn(process.execPath, [fileURLToPath(import.meta.url), ...jobs[n]]); q.stdout.on('data', (d) => { t += d; }); q.stderr.on('data', (d) => { t += d; }); q.on('close', k); }); if (code) failed++; out[n] = t; } };
@@ -15,8 +16,8 @@ const check = (n, ok, x = '') => { if (!ok) bad++; console.log(`[${ok ? 'PASS' :
 const rng = (s) => () => (s = s * 16807 % 2147483647) / 2147483647;
 
 /** A ride of `sec` seconds. shape(o, t, r, m) turns the ideal input into what this rider's thumbs really do. */
-function ride(help, pace, sec, seed = 1, delay = 0, shape = null) {
-  const w = new World(c), m = w.sim, bot = new Driver(c, pace), q = [], r = rng(seed), out = { laps: [], crashes: [], air: 0, maxDist: 0, off: 0, grades: {}, bad: false }; w.setHelp(help); w.spawn(L.x[c.start], L.z[c.start], c.heading(c.start)); let prev = c.start * L.ds, t0 = 0, seen = false, offT = 0; out.pit = 0;
+function ride(help, pace, sec, seed = 1, delay = 0, shape = null, bike = null) {
+  const w = new World(c), m = w.sim, bot = new Driver(c, pace), q = [], r = rng(seed), out = { laps: [], crashes: [], air: 0, maxDist: 0, off: 0, grades: {}, bad: false }; w.setHelp(help); if (bike) w.setBike(bike); w.spawn(L.x[c.start], L.z[c.start], c.heading(c.start)); let prev = c.start * L.ds, t0 = 0, seen = false, offT = 0; out.pit = 0;
   for (let k = 0; k < 120 * sec; k++) {
     const o = bot.drive(m, {}); if (shape) shape(o, k / 120, r, m); q.push(o); Object.assign(w.input, q.length > delay * 120 ? q.shift() : q[0]); w.step(); if (w.bad) { out.bad = true; break; }
     const i = T.index(m.x, m.z), s = T.s[i]; if (!(s >= 0) || T.edge[i] > 2) out.off += 1 / 120;
@@ -34,6 +35,10 @@ if (!only || only === 'a') {
   { const w = new World(c), m = w.sim; w.spawn(L.x[c.start], L.z[c.start], c.heading(c.start)); for (let k = 0; k < 360; k++) w.step(); check('stands still at rest', Math.abs(m.speed) < 0.02 && Math.abs(m.cF - 0.1) < 0.01 && Math.abs(m.roll) < 0.01, `speed ${m.speed.toFixed(3)}, springs ${m.cF.toFixed(3)} ${m.cR.toFixed(3)} m`); }
   if (id === 'circuit') { const flat = { kind: 'training', terrain: { height: (x, z) => 0, normal: (x, z, n) => { n[0] = n[2] = 0; n[1] = 1; return 0; }, surface: () => 0, index: () => 0, s: [-1], edge: [0] } }, w = new World(flat), m = w.sim; w.spawn(0, 0, 0); let t50 = 0, d = 0; for (let k = 0; k < 1200; k++) { w.input.throttle = 1; w.step(); if (!t50 && m.vT > 50 / 3.6) t50 = k / 120; } const top = m.vT * 3.6; const x0 = m.x; const v0 = m.vT; w.input.throttle = 0; w.input.brake = 1; let k = 0; while (m.vT > 0.5 && k++ < 1200) w.step(); d = (m.x - x0) * (400 / v0 ** 2); check('straight line', t50 > 1.3 && t50 < 3 && d > 14 && d < 32, `0-50 km/h ${t50.toFixed(2)} s, ${top.toFixed(0)} km/h after 10 s, stops from 72 km/h in ${d.toFixed(1)} m`); 
     w.spawn(0, 0, 0, 12); w.input.brake = 0; let lean = 0; for (let i = 0; i < 360; i++) { w.input.throttle = 0.5; w.input.steer = 1; w.step(); lean = m.roll; } const bal = Math.atan(Math.abs(m.wYaw) * m.vT / G); check('lean matches the turn', Math.abs(lean - bal) < 0.06 && lean > 0.5, `lean ${(lean * 57.3).toFixed(1)} deg, balance ${(bal * 57.3).toFixed(1)} deg, radius ${(m.vT / Math.abs(m.wYaw)).toFixed(1)} m`); }
+}
+if (!only || only === 'a') {      // every bike must have a chance: best of three paces, all close together
+  const best = Object.fromEntries(Object.keys(GARAGE).map((b) => [b, Math.min(...[0.94, 1, 1.06].map((p) => Math.min(...ride('normal', p, 170 * long, 1, 0, null, b).laps.filter((t) => t > 20))))])), T = Object.values(best), mean = T.reduce((a, b) => a + b, 0) / T.length;
+  check('six bikes, alike in lap time', T.length === 6 && T.every((t) => Math.abs(t / mean - 1) < 0.04), Object.entries(best).map(([b, t]) => `${b} ${t.toFixed(1)}`).join(', '));
 }
 if (!only || only === 'b') for (const [h, max] of [['easy', 2], ['normal', 5]]) for (const seed of [5, 99, 7]) { const r = ride(h, 0.8, 300 * long, seed, 0.18, thumb); check(`average thumbs (0.18 s late, on/off gas), ${h}, ${Math.round(5 * long)} min, seed ${seed}`, !r.bad && r.crashes.length <= max && r.laps.length >= 1, say(r)); }
 if (!only || only === 'c') {

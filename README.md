@@ -17,6 +17,8 @@
 
 **Riding help:** Easy, Normal (default) or Pro. Help lines the bike up with landings, follows the track gently when you let go of the steering, and holds wheelies. It also decides how big a mistake the rider can save. Settings also has automatic gas, flips and swapped sides.
 
+**Six bikes**, each with its own strengths in speed, acceleration, agility, suspension and brakes: Honda, Yamaha, KTM, Husqvarna, Kawasaki and Suzuki. They are balanced so that lap times come out alike (`GARAGE` in `js/config.js`).
+
 ## How it rides
 
 The suspension, jumps and landings are simulated with a spring and damper on each wheel. The bike turns because it leans, and leaning takes time: steering sets the lean the rider wants, and the mass of bike and rider (190 kg), their roll inertia and the spinning wheels resist it, more so at speed. It never needs balancing. Tyres need a little way before they grip, twice as far in sand. Brakes load the front wheel, which then bites; gas unloads it and the bike runs wide. The walls of a rut turn the front wheel and hold the bike, so climbing out takes steering. These numbers are `HEFT` in `js/physics/bike.js`. Easy help makes the bike lean faster. Each tyre has one share of grip for turning and for gas or brake: too much of both and the bike slides. The rider moves up and forward on the gas and back on the brakes, which shifts the bike's balance a little. He stands up for jumps, folds when he lands, puts the inside leg out in corners and a foot down when parked. Gravity is stronger than on Earth to keep jumps quick. The numbers are in `js/physics/bike.js`.
@@ -37,7 +39,7 @@ The handling model is adapted from [Riding Dirty](https://github.com/willtran87/
 
 **Mirror images in puddles** (`js/graphics/pond.js`, `POND` in the config): bike and rider are drawn a second time, seen from below the water, only while there is water between them and the camera. Needs High or Ultra graphics. Trees and jumps are not mirrored. **Light from the ground** (`js/graphics/bounce.js`, `BOUNCE`): bike and rider pick up the colour of the ground around them, and get less light from the sky under trees and between slopes. Rocks and buildings do not count. Both can be turned off in Settings > View.
 
-**Performance:** Settings > View > Performance display (or F3) shows frames per second, time per frame, graphics time where the browser can measure it, draw calls and triangles while riding. The game aims for 16.7 ms per frame. Rocks and props have three levels of detail (`js/graphics/thicket.js`).
+**Performance:** Settings > View > Performance display (or F3) shows frames per second, time per frame, graphics time where the browser can measure it, draw calls and triangles while riding. The game aims for 16.7 ms per frame. Rocks and props have three levels of detail (`js/graphics/thicket.js`). On computers edges are smoothed in one cheap step at the end (`js/graphics/glow.js`), which saves about a third of the time on built-in graphics; Ultra draws them several times instead, and phones use the smoothing built into their chips.
 
 ## Run and test
 

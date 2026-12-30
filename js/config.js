@@ -16,6 +16,13 @@ export const SURFACES = [
 /** assist: 0 = you do everything, 1 = strong help lining up landings, following the track and holding wheelies.
  *  nerve: how big a mistake the rider can save. 1 = normal; more saves more. */
 export const HELP = { easy: { assist: 1.0, nerve: 1.6 }, normal: { assist: 0.55, nerve: 1.0 }, pro: { assist: 0.12, nerve: 0.85 } };
+/** What each bike is good at, 1 to 5; 3 is average. STEP is what one point is worth. In lap time a point of brakes counts for less than the others, so the sums differ: what counts is that every bike can win (tests/rideTests.js checks it).
+ *  Agility also gives grip in bends, suspension also grip and less drag on rough ground, and it forgives harder landings. */
+export const GARAGE = {
+  red: { speed: 3, gas: 3, agility: 5, suspension: 2, brakes: 3 }, blue: { speed: 3, gas: 4, agility: 2, suspension: 5, brakes: 2 }, orange: { speed: 4, gas: 3, agility: 3, suspension: 3, brakes: 5 },
+  white: { speed: 4, gas: 5, agility: 2, suspension: 3, brakes: 2 }, green: { speed: 5, gas: 4, agility: 2, suspension: 3, brakes: 3 }, yellow: { speed: 2, gas: 3, agility: 4, suspension: 4, brakes: 4 },
+};
+export const STEP = { speed: 0.02, gas: 0.035, agility: 0.09, suspension: 0.14, brakes: 0.12 };
 export const CRASH = { respawnDelay: 2.1 };
 /** A worn track (js/track/wear.js), metres. Real ground: it is ridden on, so changing it changes lap times. rut: depth in bends, groove: on straights, width: half width of a rut; brake and chop: height of the bumps before and after bends, and their lengths;
  *  holes: how many (0..1), hole: how deep; lump: small unevenness; side: loose dirt along the edges. How worn each track is: `worn` in the track data (none = 1). */
@@ -39,5 +46,5 @@ export const CLOUDS = { size: 460, wind: [7, 3] };
 export const POND = { size: [0, 0, 384, 512] };
 /** Light on the bike and rider that depends on the place (js/graphics/bounce.js). strength: how much of the light on the ground comes back up (the bike shades part of it itself); shade: how much sky one tree hides at most; least: sky that is always left; settle: how fast it follows, per second. */
 export const BOUNCE = { strength: 0.55, shade: 0.55, least: 0.35, settle: 6 };
-/** Light glow (js/graphics/glow.js). threshold: only light brighter than this glows (white paint in full sun is about 1.5); limit: the most one point can give; radius: how far it spreads, 0..1; from: lowest graphics level that has it; samples: smoothing of edges per graphics level, the dearest part. */
-export const GLOW = { threshold: 2.0, limit: 8, strength: 0.16, radius: 0.75, steps: 4, from: 2, samples: [2, 2, 2, 4] };
+/** Light glow (js/graphics/glow.js). threshold: only light brighter than this glows (white paint in full sun is about 1.5); limit: the most one point can give; radius: how far it spreads, 0..1; from: lowest graphics level that has it; samples: smoothing of edges per graphics level by drawing them several times, by far the dearest part; 0 = smooth them cheaply at the end. */
+export const GLOW = { threshold: 2.0, limit: 8, strength: 0.16, radius: 0.75, steps: 4, from: 2, samples: [0, 0, 0, 4] };

@@ -1,12 +1,12 @@
 import { clamp, sat, wrapPi } from './physics/bike.js';
 /** Rides the circuit with the same controls a player has. Used by the tests. After Riding Dirty's driver.ts (MIT, see THIRD_PARTY.md). */
-/** eye: how far ahead he looks, seconds; near: metres on top; early: how early he slows down, seconds; lead: how far he thinks ahead of the bike, seconds; pace: sideways push he takes bends with. */
-export const HABIT = { eye: 0.6, near: 3.5, early: 0.3, lead: 0.4, pace: 12.5 };
+/** eye: how far ahead he looks, seconds; near: metres on top; early: how early he slows down, seconds; lead: how far he thinks ahead of the bike, seconds; pace: sideways push he takes bends with; slow: how hard he plans to brake. */
+export const HABIT = { eye: 0.6, near: 3.5, early: 0.3, lead: 0.4, pace: 12.5, slow: 7 };
 export class Driver {
   constructor(track, pace = 1) {
     const L = track.line, n = L.n, ds = L.ds, v = this.v = new Float32Array(n); this.track = track;
     for (let i = 0; i < n; i++) { let k = 0; for (let q = -4; q <= 4; q++) k = Math.max(k, Math.abs(L.k[(i + q + n) % n])); v[i] = Math.min(27, Math.sqrt(HABIT.pace / Math.max(k, 1e-4))) * pace; }
-    for (let l = 0; l < 2; l++) for (let i = n - 1; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[(i + 1) % n] ** 2 + 2 * 7 * ds));
+    for (let l = 0; l < 2; l++) for (let i = n - 1; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[(i + 1) % n] ** 2 + 2 * HABIT.slow * ds));
   }
   drive(m, o) {
     const t = this.track, L = t.line, T = t.terrain, v = Math.max(m.vT, 0), k = T.index(m.x, m.z); if (T.s[k] >= 0) this.s = T.s[k];

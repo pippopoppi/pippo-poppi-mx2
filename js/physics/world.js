@@ -1,5 +1,5 @@
-import { PHYS, BIKE as B, RIDER, HELP } from '../config.js';
-import { Bike, COM_H, SAG, WHEELBASE, G, clamp, damp, sat } from './bike.js';
+import { PHYS, BIKE as B, RIDER, HELP, GARAGE, STEP } from '../config.js';
+import { Bike, SPEC, COM_H, SAG, WHEELBASE, G, clamp, damp, sat } from './bike.js';
 import { GEO } from './geometry.js';
 import { Ragdoll } from './ragdoll.js';
 import { V, set, quatToMat, mulMV } from './math.js';
@@ -33,6 +33,8 @@ export class World {
     this.body = { x: 0, vx: 0, y: 0, vy: 0, z: 0, up: 0, stand: 0, leg: 0, foot: 0, fold: 0, vf: 0, fly: 0, tilt: 0 }; this.pivot = 0; this.setHelp('normal');
   }
   setHelp(name, flips = false) { Object.assign(this.sim.spec, HELP[name] || HELP.normal, { flips }); }
+  /** Takes over the strengths of a bike (GARAGE in config.js); unknown = average in everything. */
+  setBike(id) { const g = GARAGE[id], k = (q) => 1 + (g ? g[q] - 3 : 0) * STEP[q]; Object.assign(this.sim.spec, { vmax: SPEC.vmax * k('speed'), accel: SPEC.accel * k('gas'), agile: k('agility'), susp: k('suspension'), brake: SPEC.brake * k('brakes') }); }
   /** heading: angle of travel, 0 = +x, + turns left */
   spawn(x, z, heading, speed = 0) {
     this.sim.placeAt(x, z, heading - Math.PI / 2, speed); this.ragdoll.active = false; this.t.crash = 0; this.bad = false; this.acc = 0;

@@ -22,7 +22,7 @@ export const damp = (a, b, rate, dt) => b + (a - b) * Math.exp(-rate * dt);
 export const approach = (a, b, step) => (a < b ? Math.min(b, a + step) : Math.max(b, a - step));
 export const wrapPi = (a) => { a = (a + Math.PI) % TAU; return a < 0 ? a + Math.PI : a - Math.PI; };
 
-export const SPEC = { accel: 8.6, vmax: 27.5, grip: 1, brake: 11, susp: 1, air: 1, stability: 1, assist: 0.55, nerve: 1, flips: false };
+export const SPEC = { accel: 8.6, vmax: 27.5, grip: 1, brake: 11, susp: 1, agile: 1, air: 1, stability: 1, assist: 0.55, nerve: 1, flips: false };
 /** Same order as the terrain surface index. */
 export const GROUND = [
   { grip: 1.0, drag: 0.0, rough: 0.12, roost: 0.75 },   // compact dirt
@@ -96,7 +96,7 @@ export class Bike {
       if (comp <= 0) { if (front) { this.gF = false; this.cF = Math.max(0, prev - 2.6 * dt); } else { this.gR = false; this.cR = Math.max(0, prev - 2.6 * dt); } return 0; }
       const over = comp - TRAVEL, v = clamp((comp - (was ? prev : Math.min(prev, comp))) / dt, -9, 9);
       let f = K * Math.max(0, comp - extra) + 420 * Math.max(0, comp - 0.2) ** 2 * (0.8 + 0.4 * sp.susp) + v * (v > 0 ? 4.6 : 8.5) * (0.85 + 0.15 * sp.susp);
-      if (was && v > 3.2 && this.since > 0.3) this.shake((v - 3.2) * dt * 1.5);          // kicked by rocks, whoops and square edges
+      if (was && v > 3.2 && this.since > 0.3) this.shake((v - 3.2) * dt * 1.5 / sp.susp);          // kicked by rocks, whoops and square edges
       if (over > 0) { f += over * 900 + Math.max(0, v) * 9; comp = TRAVEL; this.x += n[0] * over * 0.4; this.y += n[1] * over * 0.4; this.z += n[2] * over * 0.4; }
       f = clamp(f, 0, 230);
       if (front) { this.cF = comp; this.gF = true; } else { this.cR = comp; this.gR = true; }
@@ -123,14 +123,14 @@ export class Bike {
 
     if (ground) {
       this.coyote = 0.13; this.air = 0; this.load = damp(this.load, load, 14, dt);
-      const eff = clamp(this.load, G * 0.45, G * 1.9); let mu = sp.grip * surf.grip * (1 + HEFT.rail * this.rail);
+      const eff = clamp(this.load, G * 0.45, G * 1.9); let mu = sp.grip * surf.grip * (1 + HEFT.rail * this.rail) * (1 + 0.16 * (sp.susp - 1));      // good suspension keeps the tyres on the ground
       // -- drive and brakes
       const curve = Math.max(0, 1 - Math.pow(Math.max(0, vT) / sp.vmax, 2.1)); let drive = 0;
       if (this.gR) {
         const want = c.throttle * sp.accel * curve * (this.shiftCut > 0 ? 0.25 : 1), cap = mu * eff * 0.62 * 1.12; drive = Math.min(want, cap);
         this.spinUp = damp(this.spinUp, sat((want - cap * 0.72) / 5) * (0.35 + 0.65 * surf.roost) + (c.throttle > 0.5 && vT < 9 ? 0.35 : 0), 8, dt);
       } else this.spinUp = damp(this.spinUp, c.throttle * 0.4, 8, dt);
-      let drag = 0.35 + 0.018 * vT + surf.drag * sat(vT / 9) * (0.55 + vT * 0.055) + (c.throttle < 0.05 ? 1.1 : 0) + surf.rough * 0.4 * (2 - sp.susp);
+      let drag = 0.35 + 0.018 * vT + surf.drag * sat(vT / 9) * (0.55 + vT * 0.055) + (c.throttle < 0.05 ? 1.1 : 0) + surf.rough * (0.4 + 1.6 * (1 - sp.susp));
       if (this.slide > 0.2) drag += 1.4 * this.slide;
       let brake = c.brake * sp.brake * Math.min(1, mu + 0.12);
       if (c.brake > 0.3 && vT < 0.8 && c.throttle < 0.1) { drive = -3.2 * c.brake * sat((vT + 3) / 1.5); brake = 0; drag = 0; }   // paddle backwards
@@ -139,7 +139,7 @@ export class Bike {
       // -- lateral grip and steering share one budget; braking hard while turning lets the back step out
       const sliding = c.brake > 0.25 && Math.abs(this.steer) > 0.35 && vT > 6, bankG = G * Math.max(0, rn * Math.sign(this.roll));
       // each tyre has one budget for turning and for driving or braking; what a berm carries is free
-      const asked = Math.abs(this.steer) * Math.min(vT * vT / 3.6, mu * eff + bankG * 0.8), side = Math.max(0, Math.max(Math.abs(this.wYaw * vT), asked) - bankG * 0.8) / (mu * eff), power = this.gR ? drive / (mu * eff * 0.69) : 0, stop = brake / (mu * eff), fast = sat((vT - 5) / 5);
+      const asked = Math.abs(this.steer) * Math.min(vT * vT / 3.6, mu * eff + bankG * 0.8), side = Math.max(0, Math.max(Math.abs(this.wYaw * vT), asked) - bankG * 0.8) / (mu * eff), power = this.gR ? drive / (mu * eff * 0.69) : 0, stop = brake / (mu * eff) * Math.min(1, SPEC.brake / sp.brake), fast = sat((vT - 5) / 5);
       const spin = sat((Math.hypot(side, power * 1.05) - 1.05) * 5) * fast * (1 - 0.55 * sat(assist - 0.55) / 0.45);
       this.slide = damp(this.slide, Math.max(sliding ? 1 : 0, spin, c.throttle > 0.7 && this.slide > 0.15 && Math.abs(vL) > 1.2 ? 0.5 : 0), sliding ? 7 : 4, dt); mu *= 1 - 0.3 * this.slide;
       this.beta = vT > 3 ? Math.atan2(vL, vT) : 0; const slip = Math.abs(this.beta), lean = Math.sign(this.roll) || 1;
@@ -148,7 +148,7 @@ export class Bike {
       this.wash = Math.max(0, this.wash + (this.gF && c.brake > 0.3 ? (Math.hypot(side, stop * 0.95) / clamp(0.55 + 0.9 * this.front, 1, 1.18) - 1.10) * 7 * fast : -2.5) * dt); if (this.wash > sp.nerve) return this.crash('Front wheel washed out', 'low', lean);
       // sideways and suddenly off the gas: the tyre bites and snaps the bike upright
       this.snapT = Math.max(0, this.snapT - dt); if (slip > 0.30 && vT > 8 && c.throttle < 0.1 && c.brake < 0.1) { this.snapT = 0.25; this.shake((slip - 0.18) * 9 * dt); }
-      const latCap = mu * eff, dv = clamp(-vL / 0.055, -latCap, latCap) * dt, fix = Math.abs(dv) > Math.abs(vL) ? -vL : dv;
+      const latCap = mu * eff * (1 + 0.5 * (sp.agile - 1)), dv = clamp(-vL / 0.055, -latCap, latCap) * dt, fix = Math.abs(dv) > Math.abs(vL) ? -vL : dv;
       this.vx += lx * fix; this.vy += ly * fix; this.vz += lz * fix;
       const bank = G * Math.max(0, rn * Math.sign(this.steer));
       // weight moves to the front wheel on the brakes, which then bites, and to the back on the gas, which makes the bike run wide
@@ -160,7 +160,7 @@ export class Bike {
         const g = this.guide(this.x, this.z, vT * 0.25), want = g.on ? wrapPi(g.yaw - this.yaw) : 9; if (Math.abs(want) < 0.6) ask += want * assist * 1.5;
       }
       // leaning: the rider pushes towards the lean this turn needs, the mass resists, and the spinning wheels resist more the faster they turn. Only the lean he really has turns the bike; at walking pace the bars do, and in a slide the back wheel swings round by itself
-      const heavy = lerp(1, 0.62, sat((assist - 0.55) / 0.45)), k = HEFT.reach / heavy, most = HEFT.pull * G * COM_H / ROLL_I / heavy, gyro = HEFT.gyro * heavy * HEFT.wheels * Math.abs(vT) / (R_F * HEFT.mass * ROLL_I * 4);
+      const heavy = lerp(1, 0.62, sat((assist - 0.55) / 0.45)) / sp.agile, k = HEFT.reach / heavy, most = HEFT.pull * G * COM_H / ROLL_I / heavy, gyro = HEFT.gyro * heavy * HEFT.wheels * Math.abs(vT) / (R_F * HEFT.mass * ROLL_I * 4);
       const shake = Math.max(this.wobble, this.upset * 0.75), leanWant = clamp(-Math.atan((ask * vT) / G) * 1.02, -0.98, 0.98) + Math.sin(this.tick * 0.19) * shake * 0.28;
       this.vRoll += clamp((leanWant - this.roll) * k * k - this.vRoll * 2 * k, -most, most) * dt; this.vRoll *= Math.exp(-gyro * dt); this.roll += this.vRoll * dt;
       const slow = 1 - smooth(2, 6, Math.abs(vT)), turn = clamp(-Math.tan(clamp(this.roll, -1, 1) / 1.02) * G / (Math.abs(vT) < 1 ? 1 : vT), -3, 3); wT = lerp(turn, ask * lerp(1, 1.12 / bite, sat(this.slide * 2)), Math.max(slow, sat(this.slide * 2.2))) * (this.gF ? 1 : 0.6) + right;
@@ -241,7 +241,7 @@ export class Bike {
   onLand(nx, ny, nz) {
     const air = this.air, sp = this.spec, impact = Math.max(0, -(this.vx * nx + this.vy * ny + this.vz * nz));
     const dp = wrapPi(this.pitch - this.slopePitch), dy = this.speed > 4 ? wrapPi(this.yaw - Math.atan2(-this.vx, -this.vz)) : 0, flips = Math.round(this.airPitch / TAU);
-    this.pitch = this.slopePitch + dp; const tol = Math.sqrt(sp.nerve) * (1 + 0.12 * (sp.susp - 1)); this.air = 0; this.since = 0;
+    this.pitch = this.slopePitch + dp; const tol = Math.sqrt(sp.nerve) * (1 + 0.4 * (sp.susp - 1)); this.air = 0; this.since = 0;
     // every error counts, and they add up. The nose is less forgiving than the tail
     const eP = Math.abs(dp) / (dp > 0 ? 0.80 : 0.50), eS = Math.hypot(dy / 0.60, this.roll / 0.80), eV = Math.max(0, impact - 6) / 8.5, bad = Math.hypot(eP, eS, eV) / tol, worst = Math.max(eP, eS, eV);
     if (bad > 1 && this.invuln <= 0) return worst === eP ? (dp > 0 ? this.crash('Landed on the back wheel', 'back') : this.crash('Nosed in', 'front')) : worst === eS ? this.crash('Landed sideways', 'high') : this.crash('Hard landing', dp < 0 ? 'front' : undefined);

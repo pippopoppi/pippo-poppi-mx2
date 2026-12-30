@@ -54,12 +54,13 @@ export function groundMaterial(far = false) {
       varying float vWorn; varying highp vec2 vXZ, vTr; uniform sampler2D tD, tDN, tG, tGN; uniform float uSoft; float gGrass; varying highp vec3 vWN; varying highp float vY; uniform sampler2D tR, tRN; uniform vec3 uRock; uniform float uSnow; float gRock = 0.0, gSnow = 0.0; vec2 rUV;
       const mat2 TURN = mat2(0.80, 0.60, -0.60, 0.80); varying highp vec3 vWP;${WET_GLSL.head}`)
       .replace('#include <color_fragment>', `
-      vec3 dA = texture2D(tD, vXZ * 0.42).rgb, gA = texture2D(tG, vXZ * 0.36).rgb;
+      // photos that cannot show here are not read: no grass on the bare track, no rock on flat ground
+      highp vec2 dX = dFdx(vXZ), dZ = dFdy(vXZ); bool green = vColor.a > 0.03; vec3 dA = texture2D(tD, vXZ * 0.42).rgb, gA = vec3(0.46); if (green) gA = textureGrad(tG, vXZ * 0.36, dX * 0.36, dZ * 0.36).rgb;
       #ifdef FINE   // a second, larger and turned copy hides the repetition
-        dA = mix(dA, texture2D(tD, TURN * vXZ * 0.137).rgb, 0.45); gA = mix(gA, texture2D(tG, TURN * vXZ * 0.113).rgb, 0.45);
+        dA = mix(dA, texture2D(tD, TURN * vXZ * 0.137).rgb, 0.45); if (green) gA = mix(gA, textureGrad(tG, TURN * vXZ * 0.113, TURN * dX * 0.113, TURN * dZ * 0.113).rgb, 0.45);
       #endif
       dA = mix(dA, vec3(0.463), uSoft * 0.7);
-      gGrass = smoothstep(0.30, 0.70, vColor.a + (gA.g - dA.g) * 0.55);
+      gGrass = green ? smoothstep(0.30, 0.70, vColor.a + (gA.g - dA.g) * 0.55) : 0.0;
       vec3 tx = mix(dA, gA, gGrass) * 2.16; tx = mix(vec3(dot(tx, vec3(0.33))), tx, 0.45);
       diffuseColor.rgb *= vColor.rgb * pow(tx, vec3(1.45));
       // worn track: long scrapes along the riding direction and wandering tyre ruts. vTr = (sideways, along) in metres
@@ -78,8 +79,8 @@ export function groundMaterial(far = false) {
       #ifdef ROCK
         vec3 wn = normalize(vWN), an = abs(wn); float off = smoothstep(4.5, 7.5, abs(vTr.x));
         rUV = (an.y > 0.86 ? vXZ : vec2(an.x > an.z ? vXZ.y : vXZ.x, vY)) * 0.13;
-        gRock = off * (1.0 - smoothstep(0.74, 0.88, wn.y + (gA.g - 0.46) * 0.35));
-        vec3 rk = texture2D(tR, rUV).rgb; rk = mix(rk, texture2D(tR, rUV * 0.31 + 0.3).rgb, 0.45) * 2.16; rk = mix(vec3(dot(rk, vec3(0.33))), rk, 0.55);
+        highp vec2 rX = dFdx(rUV), rZ = dFdy(rUV); gRock = off * (1.0 - smoothstep(0.74, 0.88, wn.y + (gA.g - 0.46) * 0.35));
+        vec3 rk = vec3(1.0); if (gRock > 0.004 || vY > uSnow - 14.0) rk = mix(textureGrad(tR, rUV, rX, rZ).rgb, textureGrad(tR, rUV * 0.31 + 0.3, rX * 0.31, rZ * 0.31).rgb, 0.45) * 2.16; rk = mix(vec3(dot(rk, vec3(0.33))), rk, 0.55);
         #ifdef STRATA      // layers of red, orange and pale stone
           float ly = vY * 0.62 + (rk.g - 1.0) * 1.1 + 0.8 * sin(vXZ.x * 0.05) + 0.7 * sin(vXZ.y * 0.041), l1 = sin(ly * 1.9) * 0.5 + sin(ly * 4.7 + 1.3) * 0.3 + sin(ly * 11.0) * 0.2;
           rk *= mix(vec3(0.86, 0.78, 0.74), vec3(1.16, 1.20, 1.20), smoothstep(-0.7, 0.8, l1));
@@ -93,10 +94,10 @@ export function groundMaterial(far = false) {
       .replace('#include <opaque_fragment>', WET_GLSL.shine)
       .replace('#include <normal_fragment_maps>', `
       #if defined(FINE) && !defined(FAR)
-        vec2 nD = texture2D(tDN, vXZ * 0.42).xy * 2.0 - 1.0, nG = texture2D(tGN, vXZ * 0.36).xy * 2.0 - 1.0;
+        vec2 nD = texture2D(tDN, vXZ * 0.42).xy * 2.0 - 1.0, nG = green ? textureGrad(tGN, vXZ * 0.36, dX * 0.36, dZ * 0.36).xy * 2.0 - 1.0 : vec2(0.0);
         vec2 nn = mix(nD * (0.75 - 0.5 * uSoft), nG * 0.6, gGrass) * nearby;
         #ifdef ROCK
-          nn = mix(nn, (texture2D(tRN, rUV).xy * 2.0 - 1.0) * 1.1 * nearby, gRock) * (1.0 - 0.8 * gSnow);
+          if (gRock > 0.004) nn = mix(nn, (textureGrad(tRN, rUV, rX, rZ).xy * 2.0 - 1.0) * 1.1 * nearby, gRock); nn *= 1.0 - 0.8 * gSnow;
         #endif
 ${WET_GLSL.relief}        normal = normalize(normal + (viewMatrix * vec4(nn.x, 0.0, nn.y, 0.0)).xyz);
       #endif`);
@@ -148,12 +149,15 @@ ${cheer ? ` float ph = fract(sin(dot(iA.xz, vec2(12.9898, 78.233))) * 43758.5); 
   const mesh = new THREE.Mesh(g, m); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); mesh.frustumCulled = false; mesh.userData.n = list.length; return mesh;
 }
 
-/** The bikes to choose from. They ride the same and differ in looks. Grips: position in the frame of the bars. Pipe: end of the exhaust. */
+/** The bikes to choose from. Grips: position in the frame of the bars. Pipe: end of the exhaust. What each is good at: GARAGE in config.js.
+ *  skin and tint: a bike that shares the 3D model of the red one wears its own graphics sheet, and its red paint gets this colour. */
 export const BIKES = [
-  { id: 'red', file: 'bike', name: 'Red 450', blurb: 'Motocross', spring: 0xd80000, grip: [-0.032, 1.094, 0.355], pipe: [0.00, 0.845, 0.100] },
-  { id: 'blue', file: 'bike-blue', name: 'Blue 450', blurb: 'Motocross', spring: 0x1a22d8, grip: [-0.032, 1.094, 0.355], pipe: [0.00, 0.845, 0.100] },
-  { id: 'orange', file: 'bike-orange', name: 'Orange 450', blurb: 'Enduro, with headlight and hand guards', spring: 0xe8e8e8, grip: [-0.045, 1.068, 0.380], pipe: [-0.10, 0.928, 0.104] },
-  { id: 'white', file: 'bike-white', name: 'Husqvarna 450', blurb: 'Enduro, white and yellow', spring: 0xf2f2f2, grip: [-0.045, 1.068, 0.380], pipe: [-0.10, 0.928, 0.104] },
+  { id: 'red', file: 'bike', name: 'Honda 450', blurb: 'Leans quickest', spring: 0xd80000, grip: [-0.032, 1.094, 0.355], pipe: [0.00, 0.845, 0.100] },
+  { id: 'blue', file: 'bike-blue', name: 'Yamaha 450', blurb: 'Best suspension, strong pull', spring: 0x1a22d8, grip: [-0.032, 1.094, 0.355], pipe: [0.00, 0.845, 0.100] },
+  { id: 'orange', file: 'bike-orange', name: 'KTM 450', blurb: 'Best brakes', spring: 0xe8e8e8, grip: [-0.045, 1.068, 0.380], pipe: [-0.10, 0.928, 0.104] },
+  { id: 'white', file: 'bike-white', name: 'Husqvarna 450', blurb: 'Strongest acceleration', spring: 0xf2f2f2, grip: [-0.045, 1.068, 0.380], pipe: [-0.10, 0.928, 0.104] },
+  { id: 'green', file: 'bike', skin: 'bike-green', tint: 0x40be12, name: 'Kawasaki 450', blurb: 'Highest top speed', spring: 0x40be12, grip: [-0.032, 1.094, 0.355], pipe: [0.00, 0.845, 0.100] },
+  { id: 'yellow', file: 'bike', skin: 'bike-yellow', tint: 0xf6c200, name: 'Suzuki 450', blurb: 'Handles, rides and stops well, less power', spring: 0xf6c200, grip: [-0.032, 1.094, 0.355], pipe: [0.00, 0.845, 0.100] },
 ];
 /** The riders to choose from. Joints: where they are in the model as it was made (standing, arms out); right side, the left is its mirror image. own: keeps the lengths of his own arms, legs and back. */
 export const RIDERS = [
@@ -169,7 +173,9 @@ const loadModel = (k) => loads[k] ||= (async () => {
     sheet.colorSpace = THREE.SRGBColorSpace; for (const t of [sheet, relief]) if (t) { t.flipY = false; t.anisotropy = 4; } return MODELS[k] = { scene: g.scene, sheet, relief };
 })().catch((e) => { delete loads[k]; throw e; });   // may be tried again
 /** The rider and the chosen bike; the other bikes are fetched when somebody picks them. */
-export const loadBike = (id) => loadModel(BIKES.find((b) => b.id === id).file);
+export const loadBike = (id) => { const { file, skin } = BIKES.find((b) => b.id === id); return Promise.all([loadModel(file), skin && !SKINS[skin] ? new THREE.TextureLoader().loadAsync(new URL(`../../assets/models/${skin}.webp`, import.meta.url).href).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; SKINS[skin] = t; }) : null]); };
+/** Graphics sheets of the bikes that share a model. */
+export const SKINS = {};
 export const loadRider = (id) => loadModel(RIDERS.find((r) => r.id === id).file);
 export const loadModels = (bike, rider) => Promise.all([loadRider(rider), loadBike(bike)]);
 /** A fresh copy of one named piece, inside its own group, wearing the given materials (by name). */

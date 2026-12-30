@@ -1,6 +1,6 @@
 import { THREE, Builder, rod } from './geo.js';
 import { soil } from './wetness.js';
-import { BIKES, MODELS, piece } from './assets.js';
+import { BIKES, MODELS, SKINS, piece } from './assets.js';
 import { BIKE as B } from '../config.js';
 import { GEO } from '../physics/geometry.js';
 
@@ -8,17 +8,24 @@ import { GEO } from '../physics/geometry.js';
 export const LIVERY = { main: 0x06b3a6, dark: 0x0f1f3d, accent: 0xff2c78, white: 0xf3f1ea, black: 0x15161a, grey: 0x4a4d55, alloy: 0xb9bec6, gold: 0xd9a63a };
 const C = LIVERY;
 
+/** Gives everything painted red another colour, keeping its light and dark. The other bikes keep theirs. */
+function repaint(group, to) {
+  group.traverse((o) => {
+    const c = o.geometry?.attributes.color; if (!c) return; let out = null;
+    for (let i = 0; i < c.count; i++) { const r = c.getX(i); if (r < 0.4 || c.getY(i) > 0.05 || c.getZ(i) > 0.05) continue; if (!out) { o.geometry = o.geometry.clone(); out = o.geometry.attributes.color; } const k = r / 0.82; out.setXYZ(i, to.r * k, to.g * k, to.b * k); }
+  });
+}
 /** The pieces come from the bike's file in assets/models, which must be loaded; this class hangs them on the moving joints. */
 export class MotorcycleModel {
   constructor(env, id = 'red') {
-    const spec = BIKES.find((b) => b.id === id), { file } = spec, { sheet } = MODELS[file];
+    const spec = BIKES.find((b) => b.id === id), { file } = spec, sheet = SKINS[spec.skin] || MODELS[file].sheet;
     const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, envMapIntensity: 0.7, ...o });
     this.mats = {
       plastic: std({ roughness: 0.32, metalness: 0, map: sheet }), metal: std({ roughness: 0.34, metalness: 0.75, envMapIntensity: 0.9 }),
       rubber: std({ roughness: 0.82, metalness: 0, envMapIntensity: 0.4 }), rubberprint: std({ roughness: 0.7, metalness: 0, envMapIntensity: 0.4, map: sheet }),
     };
     for (const m of Object.values(this.mats)) soil(m, -0.45, 0.35);
-    const get = (n) => piece(file, n, this.mats), cx = B.chassisCoM[0], cy = B.chassisCoM[1];
+    const get = (n) => { const g = piece(file, n, this.mats); if (spec.tint !== undefined) repaint(g, new THREE.Color(spec.tint)); return g; }, cx = B.chassisCoM[0], cy = B.chassisCoM[1];
     this.root = new THREE.Group(); this.pipe = spec.pipe;
     this.body = get('body'); this.body.position.set(-cx, -cy, 0); this.root.add(this.body);
     // steering group: local frame origin at the axis point, y along the steering axis

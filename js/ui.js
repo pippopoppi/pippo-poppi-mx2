@@ -1,4 +1,5 @@
 import { BIKES, RIDERS } from './graphics/assets.js';
+import { GARAGE } from './config.js';
 import { CIRCUITS } from './track/trackDefinition.js';
 import { buildCenterline } from './track/trackGenerator.js';
 
@@ -57,7 +58,7 @@ export class UI {
   /** loading: which of the three is on its way. */
   picked(loading = '') {
     const w = RIDERS.find((q) => q.id === this.s.rider), b = BIKES.find((q) => q.id === this.s.bike), t = CIRCUITS.find((q) => q.id === this.s.track), best = this.s.bests[t.id];
-    $('bikeName').textContent = b.name; $('bikeNote').textContent = loading === 'bike' ? 'Loading…' : b.blurb; $('riderName').textContent = w.name; $('riderNote').textContent = loading === 'rider' ? 'Loading…' : w.blurb; $('trackName').textContent = t.name; $('trackNote').textContent = loading === 'track' ? 'Loading…' : best ? `${t.blurb}. Best ${fmt(best.t)}` : t.blurb;
+    $('bikeName').textContent = b.name; $('bikeNote').textContent = loading === 'bike' ? 'Loading…' : b.blurb; $('bikeStats').innerHTML = Object.entries({ speed: 'Speed', gas: 'Acceleration', agility: 'Agility', suspension: 'Suspension', brakes: 'Brakes' }).map(([k, n]) => `<div><dt>${n}</dt><dd aria-label="${GARAGE[b.id][k]} of 5">${'<i></i>'.repeat(GARAGE[b.id][k])}${'<i class="off"></i>'.repeat(5 - GARAGE[b.id][k])}</dd></div>`).join(''); $('riderName').textContent = w.name; $('riderNote').textContent = loading === 'rider' ? 'Loading…' : w.blurb; $('trackName').textContent = t.name; $('trackNote').textContent = loading === 'track' ? 'Loading…' : best ? `${t.blurb}. Best ${fmt(best.t)}` : t.blurb;
     const L = buildCenterline(t.points, 2), [x0, z0, x1, z1] = [Math.min(...L.x), Math.min(...L.z), Math.max(...L.x), Math.max(...L.z)], p = Array.from(L.x, (x, i) => `${x.toFixed(0)} ${L.z[i].toFixed(0)}`);
     $('trackMap').setAttribute('viewBox', `${x0 - 9} ${z0 - 9} ${x1 - x0 + 18} ${z1 - z0 + 18}`); $('trackMap').firstElementChild.setAttribute('d', `M${p.join('L')}Z`);
   }
