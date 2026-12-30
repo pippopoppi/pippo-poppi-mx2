@@ -13,6 +13,7 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z), two = ([x, y, z]) => [v(x, y,
 
 /** The rider: one bending body on nineteen bones. The bones hang from eleven joint positions, whether they come from the
  *  physical body position (riding, two-bone IK) or from the ragdoll (after a crash). */
+const GHOST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 export class RiderModel {
   constructor(env, id) {
     const who = RIDERS.find((r) => r.id === id), { sheet: map, relief: normalMap, scene } = MODELS[who.file], REST = Object.fromEntries(Object.entries(who.rest).map(([k, p]) => [k, ['neck', 'hips', 'head', 'mid'].includes(k) ? v(...p) : two(p)])), mat = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, map, normalMap, ...o });
@@ -39,7 +40,7 @@ export class RiderModel {
     this.core = new THREE.Group(); this.limbs = new THREE.Group(); this.root.add(this.core, this.limbs); scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       if (!o.isSkinnedMesh) return; const m = new THREE.SkinnedMesh(o.geometry, this.mats[o.material.name]), names = o.skeleton.bones.map((b) => b.name);
-      m.castShadow = true; m.frustumCulled = false; m.bindMode = 'detached'; m.bind(new THREE.Skeleton(names.map((n) => bones[n]), names.map((n) => inv[n])), new THREE.Matrix4());
+      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bindMode = 'detached'; m.bind(new THREE.Skeleton(names.map((n) => bones[n]), names.map((n) => inv[n])), new THREE.Matrix4());
       let g = o; while (g && !/^(core|limbs)/.test(g.name)) g = g.parent; (g?.name.startsWith('core') ? this.core : this.limbs).add(m);
     });
   }
@@ -126,7 +127,8 @@ export class RiderModel {
     } else this.frame(this.headB, J[HEAD], t.copy(J[HEAD]).sub(J[NECK]), this.fwd);
     this.eye.copy(J[HEAD]).addScaledVector(this.fwd, -0.20).addScaledVector(this.up, 0.07);
   }
-  setFirstPerson(on) { this.core.visible = !on; }
+  /** Seen through his own eyes, body and head are invisible but still throw their shadow. */
+  setFirstPerson(on) { if (this.inside === on) return; this.inside = on; for (const m of this.core.children) { m.userData.mat ||= m.material; m.material = on ? GHOST : m.userData.mat; } }
 }
 const d1 = new THREE.Vector3(), d2 = new THREE.Vector3();
 /** Two-bone IK: middle joint between a and c on the side of `pole`. */

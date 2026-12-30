@@ -120,7 +120,7 @@ export class Environment {
         P[v * 3] = x - ox; P[v * 3 + 1] = h - drop; P[v * 3 + 2] = z - oz; N[v * 4] = n3[0] * 127; N[v * 4 + 1] = n3[1] * 127; N[v * 4 + 2] = n3[2] * 127;
         W[v * 2] = T.s[k] >= 0 ? T.lat[k] : 99; W[v * 2 + 1] = Math.max(0, T.s[k]);
         const grassy = this.colorAt(track, k, x, z, 1 - n3[1], col);
-        let sh = 1; for (const s of local) { const d = Math.hypot(x - s[0], z - s[1]) / s[2]; if (d < 1) sh = Math.min(sh, 0.62 + 0.38 * smooth(0.55, 1, d)); }
+        let sh = 1; for (const s of local) { const d = Math.hypot(x - s[0], z - s[1]) / s[2]; if (d < 1) sh = Math.min(sh, 0.76 + 0.24 * smooth(0.55, 1, d)); }
         if (start >= 0 && T.s[k] >= 0 && Math.abs(T.s[k] - start) < 0.8 && T.edge[k] < -0.3) { const chk = (Math.floor(T.s[k] / 0.8 + 50) + Math.floor(T.lat[k] / 0.8 + 50)) & 1; col[0] = col[1] = col[2] = chk ? 0.75 : 0.04; }
         for (let a = 0; a < 3; a++) K[v * 4 + a] = Math.min(255, Math.max(0, col[a] * sh * 255)); K[v * 4 + 3] = grassy * 255;
       };
@@ -179,7 +179,7 @@ export class Environment {
 
   instances(builder, list, mats, set, cast = false) {
     const g = builder.build(mats), out = []; const m = new THREE.Matrix4();
-    for (const mesh of g.children) { const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length); list.forEach((t, i) => { set(t, m); im.setMatrixAt(i, m); }); im.castShadow = cast; im.computeBoundingSphere(); this.group.add(im); out.push(im); }
+    for (const mesh of g.children) { const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length); list.forEach((t, i) => { set(t, m); im.setMatrixAt(i, m); }); im.castShadow = false; im.computeBoundingSphere(); this.group.add(im); out.push(im); }
     return out;
   }
   /** Height anywhere, also on the land around the height field. */

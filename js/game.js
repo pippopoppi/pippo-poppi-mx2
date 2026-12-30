@@ -4,6 +4,7 @@ import { World } from './physics/world.js';
 import { Colliders } from './physics/bike.js';
 import { buildCircuit, buildTraining } from './track/trackGenerator.js';
 import { CIRCUITS, TRAINING } from './track/trackDefinition.js';
+import { Sunlight } from './graphics/sunlight.js';
 import { Meter } from './graphics/meter.js';
 import { Environment, SUN } from './graphics/environment.js';
 import { loadBike, loadRider, loadTheme } from './graphics/assets.js';
@@ -24,7 +25,7 @@ export class Game {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = true;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 2, 0.12, 1100);
-    this.env = new Environment(this.scene); const es = this.mirror = new THREE.Scene(); this.shine = {};
+    this.env = new Environment(this.scene); this.sunlight = new Sunlight(this.scene); const es = this.mirror = new THREE.Scene(); this.shine = {};
     const sky = this.env.dome.clone(); sky.scale.setScalar(50 / 900); es.add(sky);
     const floor = this.mirrorFloor = new THREE.Mesh(new THREE.CircleGeometry(45, 20), new THREE.MeshBasicMaterial({ color: 0x8a6446 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -3; es.add(floor);
     const lamp = this.lamp = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 12, 9) })); es.add(lamp); this.reflect();
@@ -60,7 +61,7 @@ export class Game {
   }
   apply(k) {
     const s = this.settings; if (this.world && (k === 'help' || k === 'flips')) { this.world.setHelp(s.help, s.flips); $('assistTag').textContent = { easy: 'Easy', normal: 'Normal', pro: 'Pro' }[s.help]; }
-    if (k === 'quality' || k === 'shadows') { this.env.setQuality(s.quality); this.particles.limit = [140, 280, 420][s.quality]; const on = s.shadows && s.quality > 0; this.renderer.shadowMap.enabled = on; this.env.sun.castShadow = on; const z = s.quality === 2 ? 2048 : 1024, sh = this.env.sun.shadow; if (sh.mapSize.x !== z) { sh.mapSize.set(z, z); sh.map?.dispose(); sh.map = null; } this.blob.visible = !on; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); this.res = 1; this.resize(); }
+    if (k === 'quality' || k === 'shadows') { this.env.setQuality(s.quality); this.particles.limit = [140, 280, 420][s.quality]; const on = s.shadows; this.renderer.shadowMap.enabled = on; this.env.sun.castShadow = on; const z = [512, 1024, 2048][s.quality], sh = this.env.sun.shadow; if (sh.mapSize.x !== z) { sh.mapSize.set(z, z); sh.map?.dispose(); sh.map = null; } this.blob.visible = !on; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); this.res = 1; this.resize(); this.bakeSun(); }
     if (k === 'meter') this.meter.show(s.meter);
     if (k === 'bike') this.wear(s.bike); if (k === 'rider') this.dressUp(s.rider); if (k === 'track') this.visit(s.track); if (k === 'camera') { this.rig.mode = s.camera; this.rig.snap = true; } if (k === 'volume' || k === 'muted') { this.audio.volume = s.volume; this.audio.muted = s.muted; $('btnMute').textContent = s.muted ? 'Sound off' : 'Sound on'; } if (k === 'marks') { this.particles.enableMarks = s.marks; this.particles.clear(); }
   }
@@ -69,7 +70,16 @@ export class Game {
   // ------------------------------------------------------------------ tracks and riding
   select(id, force) {
     if (this.track?.id === id && !force) return; const def = CIRCUITS.find((c) => c.id === id); this.track = this.tracks[id] ||= def ? buildCircuit(def) : buildTraining(TRAINING);
-    this.world = new World(this.track); this.world.onStep = (w, dt) => this.step(w, dt); this.apply('help'); this.env.load(this.track, this.settings.quality); this.reflect(); this.world.sim.colliders = new Colliders(this.env.trunks); this.toStart();
+    this.world = new World(this.track); this.world.onStep = (w, dt) => this.step(w, dt); this.apply('help'); this.env.load(this.track, this.settings.quality); this.reflect(); this.bakeSun(); this.world.sim.colliders = new Colliders(this.env.trunks); this.toStart();
+  }
+  /** Shadows of the whole track, once per track and quality. */
+  bakeSun() { if (!this.env.track) return; const { shadows, quality: q } = this.settings; this.sunlight.bake(this.renderer, this.env, SUN, shadows ? [1024, 2048, 4096][q] : 0, [1, 4, 4][q]); for (const m of [...Object.values(this.bikes || {}), ...Object.values(this.riders || {})]) this.sunlight.dress(m.root); }
+  /** The sharp shadow follows the bike, and the rider too when he is thrown off. It moves in whole pixels, so that its edges do not shimmer. */
+  followSun(s, thrown) {
+    const L = this.env.sun, c = L.shadow.camera, t = L.target.position.set(s[0], s[1] - 0.3, s[2]), v = this._sv ||= new THREE.Vector3(), M = this._sm ||= new THREE.Matrix4(); let half = 3.4;
+    if (thrown) { v.set(s[26], s[27], s[28]); half = Math.min(16, Math.ceil(Math.max(3.4, t.distanceTo(v) / 2 + 2))); t.lerp(v, 0.5); }
+    if (c.right !== half) { c.left = c.bottom = -half; c.right = c.top = half; c.updateProjectionMatrix(); }
+    M.lookAt(SUN, v.set(0, 0, 0), L.up); const px = 2 * half / L.shadow.mapSize.x; for (const k of [0, 1]) { v.setFromMatrixColumn(M, k); const d = t.dot(v); t.addScaledVector(v, Math.round(d / px) * px - d); } L.position.copy(t).addScaledVector(SUN, 30);
   }
   toStart() { const t = this.track; if (t.kind === 'circuit') { const L = t.line, i = t.start; this.place(L.x[i], L.z[i], t.heading(i)); } else this.place(...t.start); this.resetLap(); this.lastS = 0; }
   place(x, z, h, v = 0) { this.world.spawn(x, z, h, v); this.rig.snap = true; this.particles.clear(); this.ui.message(''); this.safe = [x, z, h]; this.hist = []; this.histT = 0; this.offT = 0; }
@@ -79,12 +89,12 @@ export class Game {
     const old = this.bikeModel;
     if (!this.bikes[id]) { this.ui.picked('bike'); try { await loadBike(id); } catch (e) { console.error(e); if (this.settings.bike === id) { this.settings.bike = Object.keys(this.bikes).find((k) => this.bikes[k] === this.bikeModel); saveSettings(this.settings); this.ui.picked(); $('bikeNote').textContent = 'That bike did not load. Check your connection'; } return; } }
     if (this.settings.bike !== id) return;    // somebody has already picked another one
-    this.bikeModel = this.bikes[id] ||= new MotorcycleModel(this.envMap, id); if (this.bikeModel !== old) { this.scene.remove(old.root); this.scene.add(this.bikeModel.root); } this.ui.picked();
+    this.bikeModel = this.bikes[id] ||= new MotorcycleModel(this.envMap, id); if (this.bikeModel !== old) { this.scene.remove(old.root); this.scene.add(this.bikeModel.root); this.sunlight.dress(this.bikeModel.root); } this.ui.picked();
   }
   /** The same for the rider's clothes. */
   async dressUp(id) {
     const old = this.rider; if (!this.riders[id]) { this.ui.picked('rider'); try { await loadRider(id); } catch (e) { console.error(e); if (this.settings.rider === id) { this.settings.rider = Object.keys(this.riders).find((k) => this.riders[k] === this.rider); saveSettings(this.settings); this.ui.picked(); $('riderNote').textContent = 'Did not load. Check your connection'; } return; } }
-    if (this.settings.rider !== id) return; this.rider = this.riders[id] ||= new RiderModel(this.envMap, id); if (this.rider !== old) { this.scene.remove(old.root); this.scene.add(this.rider.root); } this.ui.picked();
+    if (this.settings.rider !== id) return; this.rider = this.riders[id] ||= new RiderModel(this.envMap, id); if (this.rider !== old) { this.scene.remove(old.root); this.scene.add(this.rider.root); this.sunlight.dress(this.rider.root); } this.ui.picked();
   }
   /** Shows the picked track behind the menu, once the player stops clicking through the list. */
   visit(id) {
@@ -154,7 +164,7 @@ export class Game {
   draw(dt, sdt) {
     const w = this.world, s = w.view, b = w.bike, T = this.track.terrain; this.bikeModel.update(s); if (w.ragdoll.active) this.rider.ragdoll(s, dt); else this.rider.pose(s, this.bikeModel);
     if (this.state !== 'menu') this.rig.update(this.state === 'play' ? dt : 0, w, this.rider, T, { fov: this.settings.fov, height: this.settings.camHeight, stabilise: this.settings.stabilise });
-    this.particles.update(sdt, T); this.env.update(this.camera, dt); const L = this.env.sun; L.target.position.set(s[0], s[1] - 0.3, s[2]); L.position.copy(L.target.position).addScaledVector(SUN, 30);
+    this.particles.update(sdt, T); this.env.update(this.camera, dt); this.followSun(s, w.ragdoll.active);
     if (this.blob.visible) { const h = T.height(s[0], s[2]), k = Math.max(0.25, 1 - (s[1] - h - 0.6) * 0.22), n = this._n ||= [0, 1, 0]; T.normal(s[0], s[2], n); this.blob.position.set(s[0], h + 0.03, s[2]); this.blob.quaternion.setFromUnitVectors(this._u ||= new THREE.Vector3(0, 1, 0), (this._v ||= new THREE.Vector3()).set(...n)); this.blob.rotateY(b.heading); this.blob.material.opacity = k; }
     this.meter.draw(() => this.renderer.render(this.scene, this.camera));
   }
