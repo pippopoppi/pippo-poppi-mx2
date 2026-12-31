@@ -31,6 +31,8 @@ export function wearAt(Z, i, s, d, half, e, x, z, sand, amount, noise, hash) {
   const clear = free * free * inside, skew = 0.45 * noise(d / 1.9 + 5, s / 11), wave = (len) => 0.5 - 0.5 * Math.cos(6.2832 * (s / len + 0.45 * noise(s / 8, 3.1) + skew));
   if (Z.brake[i] > 0.02) h += W.brake * (sand ? 1.25 : 1) * Z.brake[i] * clear * (0.75 + 0.45 * noise(s / 5, d / 2.4)) * (wave(W.brakeLength * wide) - 0.5);
   if (Z.gas[i] > 0.02) h += W.chop * Z.gas[i] * clear * (0.75 + 0.45 * noise(s / 4 + 9, d / 2)) * (wave(W.chopLength * wide) - 0.5);
+  // long waves: the ground is never level. Broken up across the track, so that there is always a smoother line
+  h += W.swell * clear * (0.35 + 0.65 * smooth(-0.35, 0.45, noise(s / 19 + 3, d / 3.1 + 11))) * (0.62 * noise(s / (W.swellLength * 0.5) + 60, d / 2.7) + 0.38 * noise(s / (W.swellLength * 0.27) + 90, d / 2.1 + 4)) * (sand ? 1.15 : 1);
   // holes with a raised rim
   const C = 2.6, ci = Math.floor(x / C), cj = Math.floor(z / C);
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {

@@ -55,7 +55,7 @@ export class RiderModel {
     const n = RIDER.seated[0] - B.chassisCoM[0];
     const grip = a.set(0.95 - B.chassisCoM[0], 1.22 - B.chassisCoM[1], 0);
     // torso pitch: more upright when seated and back, further over when standing, folded by landings and brakes
-    let lean = this.lean0 + 0.50 * st + (rx - n) * 0.45 + fold * 0.75;
+    let lean = this.lean0 + 0.50 * st + (rx - n) * 0.45 + fold * 0.75 + s[60] * (0.35 + 0.5 * st);      // the back stays upright when a bump tips the bike
     const neck = J[NECK], reach = (N.ua + N.fa) * 0.84;
     for (let i = 0; i < 8; i++) {      // lean in until the arms can reach
       neck.set(hips.x + Math.sin(lean) * N.torso, hips.y + Math.cos(lean) * N.torso + breath, hips.z * 0.72 - s[9] * 0.05);
@@ -83,7 +83,7 @@ export class RiderModel {
       c.copy(this.fwd).addScaledVector(this.side, z * (0.28 + 0.8 * Math.max(0, -z * rz) + 0.5 * out + 0.35 * down - 0.12 * air + 0.5 * kick)).addScaledVector(this.up, 0.25 + 0.2 * out);      // knees: grip the tank in the air
       ik(this.hip[i], f, N.th, N.sh, c, J[KL + i]);
     }
-    this.look = Math.max(-0.7, Math.min(0.7, s[9] * 1.2 + leg * 0.28)); this.nod = 0.10 * air - 0.25 * fold;
+    this.look = Math.max(-0.7, Math.min(0.7, s[9] * 1.2 + leg * 0.28)); this.nod = 0.10 * air - 0.25 * fold - 0.35 * s[60];
     this.apply(root.quaternion);
   }
   /** Joints straight from the ragdoll particles. The first moments blend from the last riding pose, so nothing jumps. */

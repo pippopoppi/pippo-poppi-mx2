@@ -22,7 +22,7 @@
 // `ground` is the surface of the whole track (default 0), `look` its colours (soft: 1 = smooth like sand), `blurb` the line shown in the menu.
 export const CIRCUIT = {
   mud: 0.9,
-  id: 'circuit', name: 'Pippo Poppi Circuit', blurb: 'The original. A bit of everything', version: 4,
+  id: 'circuit', name: 'Pippo Poppi Circuit', blurb: 'The original. A bit of everything', version: 5,
   bounds: [-84, -40, 208, 185], cell: 0.4,
   points: [
     [-18, 0, 0, 12], [20, 0, 0, 12], [60, 0, 0, 12], [100, 0, 0, 12], [130, 0, 0.3, 12],
@@ -68,7 +68,7 @@ export const CIRCUIT = {
 // Deep sand between pines, after the sand tracks of Flanders: tight bends that snake through the trees, and long straights with big jumps.
 export const SANDS = {
   mud: 0.5,
-  id: 'sands', name: 'Pine Sands', blurb: 'Deep sand in a pine forest at sunset', version: 4, theme: 'forest',
+  id: 'sands', name: 'Pine Sands', blurb: 'Deep sand in a pine forest at sunset', version: 5, theme: 'forest',
   bounds: [-88, -44, 204, 200], cell: 0.4, ground: 3,
   points: [
     [-30, 0, 0, 12], [0, 0, 0, 13], [40, 0, 0, 13], [80, 0, 0.2, 13], [110, 0, 0.5, 12], [126, 4, 0.8, 11], [133, 18, 1.0, 11], [136, 34, 1.3, 11],
@@ -101,7 +101,7 @@ export const SANDS = {
 
 // Long climbs and drops between the red cliffs of a desert canyon.
 export const HILL = {
-  id: 'hill', name: 'Red Canyon', blurb: 'Big climbs and drops between desert cliffs', version: 4, theme: 'canyon',
+  id: 'hill', name: 'Red Canyon', blurb: 'Big climbs and drops between desert cliffs', version: 5, theme: 'canyon',
   bounds: [-92, -44, 180, 212], cell: 0.4,
   points: [
     [-12, 0, 0, 12], [0, 0, 0, 12], [45, 0, 0, 12], [88, 0, 0, 12], [111, 9, 0.6, 12], [122, 31, 2.6, 12],
@@ -129,7 +129,7 @@ export const HILL = {
 
 // Tight lanes full of jumps, after stadium supercross.
 export const RHYTHM = {
-  id: 'rhythm', name: 'Rhythm Park', blurb: 'Supercross night in a full stadium', version: 4, theme: 'stadium', arena: [-54, -20, 130, 120],
+  id: 'rhythm', name: 'Rhythm Park', blurb: 'Supercross night in a full stadium', version: 5, theme: 'stadium', arena: [-54, -20, 130, 120],
   bounds: [-84, -44, 164, 146], cell: 0.4,
   points: [
     [-12, 0, 0, 11], [0, 0, 0, 11], [50, 0, 0, 11], [98, 0, 0, 10], [105.1, 2.9, 0, 10], [108, 10, 0, 10], [105.1, 17.1, 0, 10], [98, 20, 0, 10],
@@ -159,8 +159,8 @@ export const RHYTHM = {
 
 // From an alpine meadow to a rocky summit and back: steep pitches with shelves between them, stones, ledges, and a leap over a ravine.
 export const MOUNTAIN = {
-  mud: 0.9, worn: 0.85,
-  id: 'mountain', name: 'Eagle Peak', blurb: 'Long and hard: up to the snow, two ravines, steep hairpins down', version: 6, theme: 'mountain',
+  mud: 0.9, worn: 0.7,
+  id: 'mountain', name: 'Eagle Peak', blurb: 'Long and hard: up to the snow, two ravines, steep hairpins down', version: 7, theme: 'mountain',
   bounds: [-206, -206, 216, 230], cell: 0.4,
   points: [
     [-34, 171, 0.2, 13], [-10, 172, 0, 13], [30, 172, 0.2, 13], [66, 171, 0.8, 12], [100, 170, 2.4, 11], [128, 162, 4.6, 11],
@@ -203,7 +203,7 @@ export const MOUNTAIN = {
 
 // Out along the waterline, back over the dunes, after the beach races of Le Touquet and Scheveningen.
 export const BEACH = {
-  id: 'beach', name: 'Shipwreck Bay', blurb: 'Splash through the surf, fly over the dunes', version: 4, theme: 'beach',
+  id: 'beach', name: 'Shipwreck Bay', blurb: 'Splash through the surf, fly over the dunes', version: 5, theme: 'beach',
   bounds: [-140, -92, 232, 176], cell: 0.4, ground: 3,
   points: [
     [-50, 92, 1.1, 15], [-20, 93, 1.0, 17], [20, 94, 0.9, 17], [54, 96, 0.7, 14], [72, 91, 0.7, 12], [88, 93, 0.4, 12], [100, 102, 0.0, 12], [115, 107, -0.18, 13], [129, 101, 0.0, 12], [138, 89, 0.9, 11], [152, 83, 1.8, 11],

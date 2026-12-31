@@ -38,7 +38,8 @@ export class Game {
     const lamp = this.lamp = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 12, 9) })); es.add(lamp); this.reflect();
     this.bikes = {}; this.bikeModel = this.bikes[this.settings.bike] = new MotorcycleModel(this.envMap, this.settings.bike); this.riders = {}; this.rider = this.riders[this.settings.rider] = new RiderModel(this.envMap, this.settings.rider); this.scene.add(this.bikeModel.root, this.rider.root);
     this.particles = new Particles(this.scene); this.rig = new CameraRig(this.camera); this.audio = new Audio();
-    this.blob = this.makeBlob(); this.scene.add(this.blob); const sh = this.env.sun.shadow; sh.camera.left = sh.camera.bottom = -3.4; sh.camera.right = sh.camera.top = 3.4; sh.camera.near = 5; sh.camera.far = 60; sh.bias = -0.0006; sh.normalBias = 0.015;
+    this.blob = this.makeBlob(); this.scene.add(this.blob); const sh = this.env.sun.shadow; sh.camera.left = sh.camera.bottom = -3.4; sh.camera.right = sh.camera.top = 3.4; sh.camera.near = 5; sh.camera.far = 60; sh.bias = -0.00018; sh.normalBias = 0.008;      // small, so that the shadow starts right at the tyres
+    this.treads = [0, 1].map(() => { const m = this.makeBlob(); m.scale.set(0.30, 1, 0.42); m.material.opacity = 0; this.scene.add(m); return m; });
     this.input = new Input(this.settings); this.ui = new UI(this.settings, (k) => this.apply(k)); this.bindings();
     this.meter = new Meter(r); this.glow = new Glow(r); this.pond = new Pond(r, [this.env.sun, this.env.hemi]); this.bounce = new Bounce();
     this.fps = 60; this.res = 1; this.slowT = 0; this.fastT = 0; this.shadowDist = 0;
@@ -150,7 +151,7 @@ export class Game {
       if (e.type === 'landing') {
         if (e.v > 1.6) A.landing(e.v * 0.8); if (e.v > 2.2) { const c = b.rear.contact ? b.rear : b.front; this.particles.burst(b.terrain, c.point, Math.min(7, e.v), c.surf, 1, b.vel); }
         if (e.air > 0.6 && e.dist > 8) this.ui.delta(`${e.flips ? (Math.abs(e.flips) > 1 ? Math.abs(e.flips) + ' flips! ' : 'Flip! ') : e.grade === 'perfect' ? 'Perfect ' : ''}${e.dist.toFixed(0)} m`, e.grade === 'rough' ? null : true);
-      } else if (e.type === 'bump') { A.bottom(); } else if (e.type === 'crash') { A.crash(e.v); this.grime.splat(DIRT.splat); this.particles.burst(b.terrain, b.pos, 6, b.rear.surf, 1.3, b.vel); this.ui.message(e.reason, ++this.crashes % 3 === 0 && this.settings.help !== 'easy' ? 'Easy help is in Settings, under Riding' : 'Tap to get back on'); }
+      } else if (e.type === 'bump') { A.bottom(); } else if (e.type === 'knock') { A.landing(Math.min(3.2, (e.v - 2.6) * 0.9)); } else if (e.type === 'crash') { A.crash(e.v); this.grime.splat(DIRT.splat); this.particles.burst(b.terrain, b.pos, 6, b.rear.surf, 1.3, b.vel); this.ui.message(e.reason, ++this.crashes % 3 === 0 && this.settings.help !== 'easy' ? 'Easy help is in Settings, under Riding' : 'Tap to get back on'); }
       else if (e.type === 'nan') { this.ui.delta('Physics reset', null); this.world.bad = false; this.respawn(); }
     } w.events.length = 0;
     if (b.crashed && w.t.crash > CRASH.respawnDelay) this.respawn(); if (!this.track.terrain.inside(b.pos[0], b.pos[2], 7) || this.offT > 6) this.respawn();
@@ -174,6 +175,9 @@ export class Game {
     const w = this.world, s = w.view, b = w.bike, T = this.track.terrain; this.bikeModel.update(s); this.grime.follow(this.bikeModel.root); if (w.ragdoll.active) this.rider.ragdoll(s, dt); else this.rider.pose(s, this.bikeModel);
     if (this.state !== 'menu') this.rig.update(this.state === 'play' ? dt : 0, w, this.rider, T, { fov: this.settings.fov, height: this.settings.camHeight, stabilise: this.settings.stabilise });
     this.particles.update(sdt); this.env.update(this.camera, dt); this.followSun(s, w.ragdoll.active); this.sunlight.drift(dt); this.bounce.update(this.env, s[0], s[1], s[2], dt);
+    // the dark patch where a tyre presses on the ground; it fades as the wheel lifts
+    [b.front, b.rear].forEach((q, i) => { const d = this.treads[i], p = q.point, lift = w.ragdoll.active || b.crashed ? 1 : q.contact ? 0 : 0.6; d.material.opacity += ((1 - lift) * (0.75 + 0.25 * Math.min(1, q.N / 1500)) - d.material.opacity) * Math.min(1, (dt || 1) * 30); if (!(d.visible = d.material.opacity > 0.03)) return;
+      const dx = s[0] - b.pos[0], dz = s[2] - b.pos[2], x = p[0] + dx, z = p[2] + dz, n = this._n ||= [0, 1, 0]; d.position.set(x, T.normal(x, z, n) + 0.012, z); d.quaternion.setFromUnitVectors(this._u ||= new THREE.Vector3(0, 1, 0), (this._v ||= new THREE.Vector3()).set(...n)); d.rotateY(b.heading); });
     if (this.blob.visible) { const h = T.height(s[0], s[2]), k = Math.max(0.25, 1 - (s[1] - h - 0.6) * 0.22), n = this._n ||= [0, 1, 0]; T.normal(s[0], s[2], n); this.blob.position.set(s[0], h + 0.03, s[2]); this.blob.quaternion.setFromUnitVectors(this._u ||= new THREE.Vector3(0, 1, 0), (this._v ||= new THREE.Vector3()).set(...n)); this.blob.rotateY(b.heading); this.blob.material.opacity = k; }
     this.meter.draw(() => this.paint());
   }

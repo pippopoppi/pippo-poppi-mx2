@@ -36,6 +36,10 @@ export const GROUND = [
  *  rut: how much the walls of a rut turn the front wheel; rail: extra grip in one. */
 export const HEFT = { mass: 190, spread: 0.32, pull: 0.40, reach: 5.8, wheels: 1.3, gyro: 14, roll: 0.9, rut: 1.5, rail: 0.22 };
 const ROLL_I = COM_H * COM_H + HEFT.spread * HEFT.spread;      // roll inertia about the tyres, per kg
+/** Springs and shocks, all per kg of bike and rider, wheel by wheel. Wheels 15 and 20 kg and tyres of 30 kN/m after the motocross model of J. K. Moore (UC Davis, EME 171); damping after the curves measured on a motocross bike by Vasquez et al. (University of Trento):
+ *  in: first half metre per second of squeezing, fast: beyond that, where the valves open, out: coming back up; oil: extra damping at the end of the travel, cone: slower return from deep down, so that a hard landing does not throw the bike up again. SQUASH: how much a tyre gives at rest. kick: a wheel thrown up faster than this (m/s) unsettles the bike. */
+export const SHOCK = { wheelF: 0.079, wheelR: 0.105, tyre: 160, rubber: 1.6, fork: { in: 8.5, fast: 4.1, out: 4.4 }, shock: { in: 8.0, fast: 4.0, out: 6.0 }, oil: 9, cone: 2.2, kick: 3.6 };
+const SQUASH = K * SAG / SHOCK.tyre, SUB = 4;
 const GEAR_TOP = [0.27, 0.45, 0.64, 0.83, 1.06];
 export const idle = () => ({ throttle: 0, brake: 0, steer: 0, lean: 0, preload: false });
 
@@ -53,7 +57,7 @@ export class Bike {
     this.x = x; this.z = z; this.yaw = wrapPi(yaw); this.pitch = Math.atan2(a - b, WHEELBASE);
     this.y = Math.max((a + b) / 2, T.height(x, z)) + COM_H / Math.max(0.6, Math.cos(this.pitch));
     this.vx = hx * speed * Math.cos(this.pitch); this.vz = hz * speed * Math.cos(this.pitch); this.vy = Math.sin(this.pitch) * speed;
-    this.roll = this.wYaw = this.wPitch = 0; this.cF = this.cR = SAG; this.gF = this.gR = true;
+    this.roll = this.wYaw = this.wPitch = 0; this.cF = this.cR = SAG; this.uF = this.uR = this.knock = 0; this.gF = this.gR = true;
     this.speed = this.vT = speed; this.vL = 0; this.load = G; this.acc = 0; this.slide = this.spinUp = 0; this.surf = T.surface(x, z); this.slopePitch = this.pitch;
     this.body = this.steer = this.lean = this.throttle = this.brake = 0; this.air = this.crashed = this.wobble = this.preload = 0; this.invuln = 1.2;
     this.gear = 1; while (this.gear < 5 && speed / this.spec.vmax > GEAR_TOP[this.gear - 1] * 0.95) this.gear++; this.rpm = 0.12; this.shiftCut = 0;
@@ -71,7 +75,7 @@ export class Bike {
   shake(k) { if (this.invuln > 0) return; this.upset += k / this.spec.nerve; }
 
   step(dt, c) {
-    this.tick++; this.since += dt; this.invuln = Math.max(0, this.invuln - dt);
+    this.tick++; this.since += dt; this.knock -= dt; this.invuln = Math.max(0, this.invuln - dt);
     if (this.crashed > 0) return this.tumble(dt);
     const T = this.terrain, sp = this.spec, assist = sp.assist;
     this.throttle = c.throttle; this.brake = c.brake;
@@ -91,18 +95,22 @@ export class Bike {
     const wheel = (front) => {
       const sgn = front ? HALF : -HALF, r = front ? R_F : R_R, n = front ? this.nF : this.nR, drop = COM_H - r + SAG;
       const wx = this.x + Fx * sgn - Ux * drop, wy = this.y + Fy * sgn - Uy * drop, wz = this.z + Fz * sgn - Uz * drop;
-      const hg = T.normal(wx, wz, n), pen = r - (wy - hg) * n[1], un = Math.max(0.45, Ux * n[0] + Uy * n[1] + Uz * n[2]);
-      let comp = pen / un; const prev = front ? this.cF : this.cR, was = front ? this.gF : this.gR;
-      if (comp <= 0) { if (front) { this.gF = false; this.cF = Math.max(0, prev - 2.6 * dt); } else { this.gR = false; this.cR = Math.max(0, prev - 2.6 * dt); } return 0; }
-      const over = comp - TRAVEL, v = clamp((comp - (was ? prev : Math.min(prev, comp))) / dt, -9, 9);
-      let f = K * Math.max(0, comp - extra) + 420 * Math.max(0, comp - 0.2) ** 2 * (0.8 + 0.4 * sp.susp) + v * (v > 0 ? 4.6 : 8.5) * (0.85 + 0.15 * sp.susp);
-      if (was && v > 3.2 && this.since > 0.3) this.shake((v - 3.2) * dt * 1.5 / sp.susp);          // kicked by rocks, whoops and square edges
-      if (over > 0) { f += over * 900 + Math.max(0, v) * 9; comp = TRAVEL; this.x += n[0] * over * 0.4; this.y += n[1] * over * 0.4; this.z += n[2] * over * 0.4; }
-      f = clamp(f, 0, 230);
-      if (front) { this.cF = comp; this.gF = true; } else { this.cR = comp; this.gR = true; }
+      const hg = T.normal(wx, wz, n), un = Math.max(0.45, Ux * n[0] + Uy * n[1] + Uz * n[2]), pen = (r + SQUASH - (wy - hg) * n[1]) / un, was = front ? this.gF : this.gR, mw = front ? SHOCK.wheelF : SHOCK.wheelR;
+      let c = front ? this.cF : this.cR, v = front ? this.uF : this.uR, f = 0, grip = 0, fast = 0; const h = dt / SUB, set = front ? SHOCK.fork : SHOCK.shock, k = 0.85 + 0.15 * sp.susp;
+      // the ground pushes the tyre, the tyre pushes the wheel, the wheel pushes spring and damper, and only those push the bike
+      for (let q = 0; q < SUB; q++) {
+        const tyre = pen - c; let up = tyre > 0 ? SHOCK.tyre * tyre + 1100 * Math.max(0, tyre - 0.10) : 0; if (up > 0) up = Math.max(0, up - v * SHOCK.rubber);
+        let s = K * Math.max(0, c - extra) + 420 * Math.max(0, c - 0.2) ** 2 * (0.8 + 0.4 * sp.susp) + (v > 0 ? set.in * Math.min(v, 0.5) + set.fast * Math.max(0, v - 0.5) : set.out * v * (1 + SHOCK.cone * sat((c - 0.14) / 0.12))) * k + SHOCK.oil * sat((c - 0.24) / 0.08) * Math.max(0, v); if (c > TRAVEL) s += (c - TRAVEL) * (v > 0 ? 900 : 250);
+        s = Math.max(c > 0 ? -12 : 0, s); v = clamp(v + (up - s) / mw * h, -9, 9); c += v * h; if (c < 0) { c = 0; v = Math.max(0, v); } else if (c > TRAVEL + 0.03) { c = TRAVEL + 0.03; v = Math.min(0, v); }
+        f += s / SUB; grip += up / SUB; if (v > fast) fast = v;
+      }
+      const on = pen - c > 0; if (front) { this.cF = c; this.uF = v; this.gF = on; } else { this.cR = c; this.uR = v; this.gR = on; }
+      const deep = pen - TRAVEL - 0.10; if (deep > 0) { this.x += n[0] * deep * 0.4; this.y += n[1] * deep * 0.4; this.z += n[2] * deep * 0.4; }
+      if (was && on && fast > SHOCK.kick && this.since > 0.3) { this.shake((fast - SHOCK.kick) * dt * 1.5 / sp.susp); if (fast > SHOCK.kick + 0.4 && this.knock <= 0) { this.knock = 0.16; this.events.push({ type: 'knock', v: fast, front }); } }          // kicked by rocks, whoops and square edges
+      if (!on && !f) return 0; f = clamp(f, 0, 230);
       ax += n[0] * f; ay += n[1] * f; az += n[2] * f;
       torque += (sgn * f * (n[0] * Ux + n[1] * Uy + n[2] * Uz) + drop * 0.35 * f * (n[0] * Fx + n[1] * Fy + n[2] * Fz)) / INERTIA;
-      return f;
+      return grip;
     };
     const wasGround = this.grounded, load = wheel(true) + wheel(false), ground = this.gF || this.gR;
 
@@ -170,7 +178,7 @@ export class Bike {
       const rel = wrapPi(this.pitch - this.slopePitch); torque -= this.lean * 5.5 + this.body * 1.2;
       if (this.lean < -0.35 && c.throttle > 0.6 && vT > 2 && vT < 19) torque += 11 * -this.lean * sat(1.2 - rel) * (1 - smooth(0.8, 1, assist) * smooth(0.35, 0.7, rel));
       if (!this.gF && rel > 0.12) torque -= (4 + assist * 5) * smooth(0.25, 0.85, rel) * (this.lean < -0.3 ? 1 : 2.4);
-      torque -= this.wPitch * (this.gF && this.gR ? 5.5 : 3.0);
+      torque -= this.wPitch * (this.gF && this.gR ? 2.6 : 2.2);
       // must last a moment: leaving a lip above a ravine, the ground below drops away in an instant while the bike is fine
       this.tip = rel > 1.2 || (rel < -0.80 && !this.gR) ? this.tip + dt : 0; if (this.tip > 0.10) rel > 0 ? this.crash('Looped out', 'back') : this.crash('Over the bars', 'front');
     } else this.fly(dt, c);
@@ -240,7 +248,7 @@ export class Bike {
   }
   onLand(nx, ny, nz) {
     const air = this.air, sp = this.spec, impact = Math.max(0, -(this.vx * nx + this.vy * ny + this.vz * nz));
-    const dp = wrapPi(this.pitch - this.slopePitch), dy = this.speed > 4 ? wrapPi(this.yaw - Math.atan2(-this.vx, -this.vz)) : 0, flips = Math.round(this.airPitch / TAU);
+    const dp = wrapPi(this.pitch - this.slopePitch), dy = Math.hypot(this.vx, this.vz) > 4 ? wrapPi(this.yaw - Math.atan2(-this.vx, -this.vz)) : 0, flips = Math.round(this.airPitch / TAU);
     this.pitch = this.slopePitch + dp; const tol = Math.sqrt(sp.nerve) * (1 + 0.4 * (sp.susp - 1)); this.air = 0; this.since = 0;
     // every error counts, and they add up. The nose is less forgiving than the tail
     const eP = Math.abs(dp) / (dp > 0 ? 0.80 : 0.50), eS = Math.hypot(dy / 0.60, this.roll / 0.80), eV = Math.max(0, impact - 6) / 8.5, bad = Math.hypot(eP, eS, eV) / tol, worst = Math.max(eP, eS, eV);

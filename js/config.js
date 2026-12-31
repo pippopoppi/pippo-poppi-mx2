@@ -24,9 +24,9 @@ export const GARAGE = {
 };
 export const STEP = { speed: 0.02, gas: 0.035, agility: 0.09, suspension: 0.14, brakes: 0.12 };
 export const CRASH = { respawnDelay: 2.1 };
-/** A worn track (js/track/wear.js), metres. Real ground: it is ridden on, so changing it changes lap times. rut: depth in bends, groove: on straights, width: half width of a rut; brake and chop: height of the bumps before and after bends, and their lengths;
+/** A worn track (js/track/wear.js), metres. Real ground: it is ridden on, so changing it changes lap times. rut: depth in bends, groove: on straights, width: half width of a rut; brake and chop: height of the bumps before and after bends, and their lengths; swell: long uneven waves everywhere, which make the bike heave and pitch;
  *  holes: how many (0..1), hole: how deep; lump: small unevenness; side: loose dirt along the edges. How worn each track is: `worn` in the track data (none = 1). */
-export const WEAR = { cell: 0.2, rut: 0.29, groove: 0.065, width: 0.32, brake: 0.13, brakeLength: 2.3, chop: 0.06, chopLength: 1.35, holes: 0.30, hole: 0.09, lump: 0.028, side: 0.10 };
+export const WEAR = { cell: 0.2, rut: 0.29, groove: 0.065, width: 0.32, brake: 0.21, brakeLength: 3.1, chop: 0.09, chopLength: 1.9, swell: 0.17, swellLength: 4.6, holes: 0.30, hole: 0.09, lump: 0.028, side: 0.10 };
 /** Mud and puddles (js/graphics/wetness.js), looks only. levels: how much of the muddy places and of the rain counts, for Off, Some and After rain.
  *  pool: how much of the ground is under water, from damp to soaked (lower = more). slope: how level it must be. sink: how much water prefers ruts and holes; dip: metres around a point that decide whether it lies low. */
 export const WET = { levels: [[0, 0], [1, 0], [1, 0.85]], pool: [0.98, 0.56], slope: [0.975, 0.996], dip: 2, darken: 0.45, sink: 4 };

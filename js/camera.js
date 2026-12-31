@@ -21,7 +21,7 @@ export class CameraRig {
     const close = this.mode === 1, D = (close ? 3.1 : 4.7) + sp * 0.8, H = (close ? 1.15 : 1.55) * opt.height;
     const fx = Math.cos(this.yaw), fz = -Math.sin(this.yaw);
     // vertical: follow fast on the ground, lazily in flight; look down the trajectory before landing
-    if (this.snap) this.y = y; this.y = damp(this.y, y, close ? 14 : 9, dt);
+    if (this.snap) this.y = y; const gap = Math.abs(y - this.y); this.y = damp(this.y, y, (close ? 4 : 2.8) + 14 * Math.max(0, gap - 0.28), dt);      // small bumps move the bike, not the picture
     const air = b.airTime > 0.15 ? 1 : 0; this.dip = damp(this.dip, air * Math.max(-0.4, Math.min(1.8, -vy * 0.20)), 3, dt);
     const p = this.a.set(x - fx * D, this.y + H - 0.55 + this.dip * 0.35, z - fz * D);
     const ground = Math.max(terrain.height(p.x, p.z), terrain.height((p.x + x) / 2, (p.z + z) / 2) - 0.2) + 0.65; if (p.y < ground) p.y = ground;

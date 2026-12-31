@@ -17,14 +17,15 @@ const rng = (s) => () => (s = s * 16807 % 2147483647) / 2147483647;
 
 /** A ride of `sec` seconds. shape(o, t, r, m) turns the ideal input into what this rider's thumbs really do. */
 function ride(help, pace, sec, seed = 1, delay = 0, shape = null, bike = null) {
-  const w = new World(c), m = w.sim, bot = new Driver(c, pace), q = [], r = rng(seed), out = { laps: [], crashes: [], air: 0, maxDist: 0, off: 0, grades: {}, bad: false }; w.setHelp(help); if (bike) w.setBike(bike); w.spawn(L.x[c.start], L.z[c.start], c.heading(c.start)); let prev = c.start * L.ds, t0 = 0, seen = false, offT = 0; out.pit = 0;
+  const w = new World(c), m = w.sim, bot = new Driver(c, pace), q = [], r = rng(seed), out = { laps: [], clean: [], crashes: [], air: 0, maxDist: 0, off: 0, grades: {}, bad: false }; w.setHelp(help); if (bike) w.setBike(bike); w.spawn(L.x[c.start], L.z[c.start], c.heading(c.start)); let prev = c.start * L.ds, t0 = 0, seen = false, offT = 0, helped = false; out.pit = 0;
   for (let k = 0; k < 120 * sec; k++) {
     const o = bot.drive(m, {}); if (shape) shape(o, k / 120, r, m); q.push(o); Object.assign(w.input, q.length > delay * 120 ? q.shift() : q[0]); w.step(); if (w.bad) { out.bad = true; break; }
     const i = T.index(m.x, m.z), s = T.s[i]; if (!(s >= 0) || T.edge[i] > 2) out.off += 1 / 120;
     for (const e of w.events) { if (e.type === 'crash') out.crashes.push(`${e.reason}@${Math.round(prev)}`); if (e.type === 'landing') { out.grades[e.grade] = (out.grades[e.grade] || 0) + 1; out.air = Math.max(out.air, e.air); out.maxDist = Math.max(out.maxDist, e.dist); } } w.events.length = 0;
     offT = s >= 0 && T.edge[i] < 3 ? 0 : offT + 1 / 120; if (c.pit(m.x, m.z) && m.grounded) { offT = 9; out.pit++; }   // the game puts riders back in the same cases
-    if (m.crashed > 1.7 || offT > 6 || !T.inside(m.x, m.z, 7)) { offT = 0; const j = c.safeBefore(prev); w.spawn(L.x[j], L.z[j], c.heading(j), 6); q.length = 0; }
-    if (s >= 0) { if (prev > L.length * 0.9 && s < L.length * 0.1 && !(seen && k - t0 < 2400)) { if (seen) out.laps.push((k - t0) / 120); seen = true; t0 = k; } prev = s; }
+    if (m.crashed > 1.7 || offT > 6 || !T.inside(m.x, m.z, 7)) { offT = 0; helped = true; const j = c.safeBefore(prev); w.spawn(L.x[j], L.z[j], c.heading(j), 6); q.length = 0; }
+    if (s >= 0) { const jump = Math.abs(s - prev); if (Math.min(jump, L.length - jump) > 25) helped = true;      // a shortcut: the game does not count such laps either
+      if (prev > L.length * 0.9 && s < L.length * 0.1 && !(seen && k - t0 < 2400)) { if (seen) { out.laps.push((k - t0) / 120); if (!helped) out.clean.push((k - t0) / 120); } helped = false; seen = true; t0 = k; } prev = s; }
   } return out;
 }
 const say = (r) => `laps ${r.laps.map((x) => x.toFixed(1)).join(' ')} s | crashes ${r.crashes.length} ${r.crashes.join(', ')} | longest jump ${r.maxDist.toFixed(1)} m, ${r.air.toFixed(2)} s | landings ${JSON.stringify(r.grades)} | off track ${r.off.toFixed(0)} s${r.pit ? `, in the ravine ${r.pit}x` : ''}`;
@@ -37,7 +38,7 @@ if (!only || only === 'a') {
     w.spawn(0, 0, 0, 12); w.input.brake = 0; let lean = 0; for (let i = 0; i < 360; i++) { w.input.throttle = 0.5; w.input.steer = 1; w.step(); lean = m.roll; } const bal = Math.atan(Math.abs(m.wYaw) * m.vT / G); check('lean matches the turn', Math.abs(lean - bal) < 0.06 && lean > 0.5, `lean ${(lean * 57.3).toFixed(1)} deg, balance ${(bal * 57.3).toFixed(1)} deg, radius ${(m.vT / Math.abs(m.wYaw)).toFixed(1)} m`); }
 }
 if (!only || only === 'a') {      // every bike must have a chance: best of three paces, all close together
-  const best = Object.fromEntries(Object.keys(GARAGE).map((b) => [b, Math.min(...[0.94, 1, 1.06].map((p) => Math.min(...ride('normal', p, 170 * long, 1, 0, null, b).laps.filter((t) => t > 20))))])), T = Object.values(best), mean = T.reduce((a, b) => a + b, 0) / T.length;
+  const best = Object.fromEntries(Object.keys(GARAGE).map((b) => [b, Math.min(...[0.94, 1, 1.06].map((p) => Math.min(...ride('normal', p, 170 * long, 1, 0, null, b).clean)))])), T = Object.values(best), mean = T.reduce((a, b) => a + b, 0) / T.length;
   check('six bikes, alike in lap time', T.length === 6 && T.every((t) => Math.abs(t / mean - 1) < 0.04), Object.entries(best).map(([b, t]) => `${b} ${t.toFixed(1)}`).join(', '));
 }
 if (!only || only === 'b') for (const [h, max] of [['easy', 2], ['normal', 5]]) for (const seed of [5, 99, 7]) { const r = ride(h, 0.8, 300 * long, seed, 0.18, thumb); check(`average thumbs (0.18 s late, on/off gas), ${h}, ${Math.round(5 * long)} min, seed ${seed}`, !r.bad && r.crashes.length <= max && r.laps.length >= 1, say(r)); }
